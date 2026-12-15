@@ -1,0 +1,26 @@
+# Local smoke-test overlay for docs/release smoke runs: captures mail and builds the frontend.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.35
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - proje-pazari-network
+  frontend:
+    build:
+      context: ../proje-pazari  # FE checkout
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+        NEXT_PUBLIC_FILES_ORIGIN: http://localhost:9002
+    # Server actions call NEXT_PUBLIC_API_BASE_URL from inside the container; with host
+    # networking localhost:8080 is the backend there too (in prod it is a public domain).
+    network_mode: host
+    networks: !reset []
+    ports: !reset []
+  app:
+    environment:
+      # Mailpit has no STARTTLS; prod keeps it required.
+      SPRING_APPLICATION_JSON: '{"spring.mail.properties.mail.smtp.starttls.required":"false","spring.mail.properties.mail.smtp.starttls.enable":"false"}'
