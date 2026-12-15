@@ -47,6 +47,24 @@ The application receives the app keys as `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`
 Names can be changed with `S3_FILES_BUCKET`, `S3_AVATARS_BUCKET`, `S3_DOCUMENTS_BUCKET` and
 `S3_BACKUPS_BUCKET`.
 
+## Download links (public URL)
+
+`GET /api/v1/files/...` redirects to a presigned URL. A URL signed for the internal address
+(`http://object-storage:8333`) cannot be opened by browsers, so production sets `S3_PUBLIC_URL`
+(passed to the app as `MINIO_PUBLIC_URL`) to a public origin that the reverse proxy forwards to
+the object store, for example with Caddy:
+
+```caddyfile
+files.{$SITE_DOMAIN} {
+	reverse_proxy 127.0.0.1:9002
+}
+```
+
+Caddy passes the original `Host` header through, which the S3 signature covers, so the proxy must
+not rewrite it. Set the frontend's `NEXT_PUBLIC_FILES_ORIGIN` to the same origin so its
+Content-Security-Policy allows the images. TODO(insan): create the DNS record for the files
+subdomain on the server.
+
 ## Backup and restore
 
 ```bash
