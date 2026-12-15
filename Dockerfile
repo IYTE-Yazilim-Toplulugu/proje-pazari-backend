@@ -42,12 +42,16 @@ COPY --from=build /app/build/libs/*.jar app.jar
 # Expose port
 EXPOSE 8080
 
-# Health check (requires Spring Boot Actuator)
+# UTF-8 locale for the JVM (Turkish file names)
+ENV LANG=C.UTF-8
+
+# Health check on the main port (actuator runs on the management port in prod)
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/api/v1/health || exit 1
 
 # Run the application with optimized JVM settings
 ENTRYPOINT ["java", \
   "-XX:+UseContainerSupport", \
   "-XX:MaxRAMPercentage=75.0", \
+  "-Dfile.encoding=UTF-8", \
   "-jar", "app.jar"]

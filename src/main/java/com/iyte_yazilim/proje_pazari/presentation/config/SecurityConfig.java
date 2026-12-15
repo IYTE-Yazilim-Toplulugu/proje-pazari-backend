@@ -20,6 +20,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,8 +30,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    @Value("${app.frontend.url:http://localhost:3000}")
-    private String frontendUrl;
+    @Value("${app.cors.allowed-origins}")
+    private List<String> allowedCorsOrigins;
+
+    @Value("${management.server.port:-1}")
+    private int managementServerPort;
+
+    @Value("${storage.buckets.avatars:proje-pazari-avatars}")
+    private String avatarsBucket;
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
@@ -58,6 +65,11 @@ public class SecurityConfig {
                                         // Allow CORS preflight requests through
                                         .requestMatchers(HttpMethod.OPTIONS, "/**")
                                         .permitAll()
+                                        // Separate management port (prod/staging): only actuator
+                                        // endpoints are served there, and Prometheus scrapes
+                                        // without credentials.
+                                        .requestMatchers(managementPortRequestMatcher())
+                                        .permitAll()
                                         // Swagger/OpenAPI endpoints
                                         .requestMatchers(
                                                 "/swagger-ui/**",
@@ -67,9 +79,15 @@ public class SecurityConfig {
                                                 "/swagger-resources/**",
                                                 "/webjars/**")
                                         .permitAll()
-                                        // Actuator health endpoints
-                                        .requestMatchers("/actuator/**")
+                                        // Actuator health/info stay public on the main port;
+                                        // every other actuator endpoint requires ADMIN there.
+                                        .requestMatchers(
+                                                "/actuator/health",
+                                                "/actuator/health/**",
+                                                "/actuator/info")
                                         .permitAll()
+                                        .requestMatchers("/actuator/**")
+                                        .hasRole("ADMIN")
                                         .requestMatchers("/api/v1/health")
                                         .permitAll()
                                         // SockJS opens its transport before browsers send STOMP
@@ -79,8 +97,15 @@ public class SecurityConfig {
                                         // Public authentication endpoints
                                         .requestMatchers("/api/v1/auth/**")
                                         .permitAll()
-                                        // File serving endpoints (profile pictures are public)
-                                        .requestMatchers("/api/v1/files/**")
+                                        // Only avatars are public: GET
+                                        // /api/v1/files/{avatarsBucket}/users/{userId}/avatar-*
+                                        // matching FileStorageService.storeUserAvatar().
+                                        // Every other file requires authentication.
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/api/v1/files/"
+                                                        + avatarsBucket
+                                                        + "/users/*/avatar-*")
                                         .permitAll()
                                         // Search endpoints - public access for project discovery
                                         .requestMatchers(HttpMethod.GET, "/api/v1/search/**")
@@ -108,10 +133,16 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // Package-private so tests can exercise the management-port matching directly.
+    RequestMatcher managementPortRequestMatcher() {
+        return request ->
+                managementServerPort > 0 && request.getLocalPort() == managementServerPort;
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(frontendUrl, "http://localhost:3000"));
+        config.setAllowedOrigins(allowedCorsOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(
                 List.of(

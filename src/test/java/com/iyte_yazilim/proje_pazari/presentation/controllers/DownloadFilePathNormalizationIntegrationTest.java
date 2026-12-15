@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -43,6 +44,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("1. Normal relative path with existing object redirects with 302")
+        @WithMockUser
         void normalPath_existingObject_returns302() throws Exception {
             String presignedUrl = "https://minio.example.com/bucket/profiles/test.jpg?signed=true";
             when(fileStorageAdapter.exists(eq("profiles/test.jpg"))).thenReturn(true);
@@ -59,6 +61,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("2. Normal relative path with missing object returns 404")
+        @WithMockUser
         void normalPath_missingObject_returns404() throws Exception {
             when(fileStorageAdapter.exists(eq("profiles/missing.jpg"))).thenReturn(false);
 
@@ -68,6 +71,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("3. Directory traversal (..) returns 400 without hitting storage adapter")
+        @WithMockUser
         void traversalPath_returns400() throws Exception {
             mockMvc.perform(get(FILES_URL + "/profiles/../../etc/passwd"))
                     .andExpect(status().isBadRequest());
@@ -77,6 +81,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("4. Double leading slash returns 400 without hitting storage adapter")
+        @WithMockUser
         void doubleLeadingSlash_returns400() throws Exception {
             mockMvc.perform(get(FILES_URL + "/%2F%2Fprofiles/test.jpg"))
                     .andExpect(status().isBadRequest());
@@ -86,6 +91,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("5. Encoded leading slash returns 400 without hitting storage adapter")
+        @WithMockUser
         void encodedLeadingSlash_returns400() throws Exception {
             mockMvc.perform(get(FILES_URL + "/%2Fprofiles/test.jpg"))
                     .andExpect(status().isBadRequest());
@@ -95,6 +101,7 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("6. Nested relative path with existing object redirects with 302")
+        @WithMockUser
         void nestedPath_existingObject_returns302() throws Exception {
             String presignedUrl =
                     "https://minio.example.com/bucket/projects/p1/doc.pdf?signed=true";
