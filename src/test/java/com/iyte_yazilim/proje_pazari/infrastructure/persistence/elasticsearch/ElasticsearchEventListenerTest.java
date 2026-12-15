@@ -6,9 +6,11 @@ import com.iyte_yazilim.proje_pazari.application.services.ElasticsearchSyncServi
 import com.iyte_yazilim.proje_pazari.domain.events.ProjectCreatedEvent;
 import com.iyte_yazilim.proje_pazari.domain.events.ProjectDeletedEvent;
 import com.iyte_yazilim.proje_pazari.domain.events.ProjectUpdatedEvent;
+import com.iyte_yazilim.proje_pazari.domain.events.UserUpdatedEvent;
 import com.iyte_yazilim.proje_pazari.infrastructure.metrics.BusinessMetricsService;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.PendingIndexRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexStatus;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexType;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -55,6 +57,23 @@ class ElasticsearchEventListenerTest {
     }
 
     @Test
+    @DisplayName("Should queue a user for retry when re-indexing an updated user throws")
+    void shouldQueueUser_whenUserUpdatedSyncThrows() {
+        UserUpdatedEvent event =
+                new UserUpdatedEvent("user-1", "u@test.com", "U", LocalDateTime.now());
+        doThrow(new RuntimeException("ES unavailable")).when(syncService).indexUser("user-1");
+
+        listener.handleUserUpdated(event);
+
+        verify(pendingIndexRepository)
+                .save(
+                        argThat(
+                                e ->
+                                        "user-1".equals(e.getEntityId())
+                                                && e.getEntityType() == PendingIndexType.USER));
+    }
+
+    @Test
     @DisplayName(
             "Should increment index failure and queue for retry when project created sync throws")
     void shouldIncrementIndexFailure_whenProjectCreatedSyncThrows() throws Exception {
@@ -68,8 +87,8 @@ class ElasticsearchEventListenerTest {
                         "Owner",
                         LocalDateTime.now());
         doThrow(new RuntimeException("ES unavailable")).when(syncService).indexProject("proj-1");
-        when(pendingIndexRepository.existsByProjectIdAndStatus(
-                        "proj-1", PendingIndexStatus.PENDING))
+        when(pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                        PendingIndexType.PROJECT, "proj-1", PendingIndexStatus.PENDING))
                 .thenReturn(false);
 
         // When
@@ -78,7 +97,7 @@ class ElasticsearchEventListenerTest {
         // Then
         verify(metricsService).incrementEsIndexFailure();
         verify(metricsService, never()).incrementEsIndexSuccess();
-        verify(pendingIndexRepository).save(argThat(e -> "proj-1".equals(e.getProjectId())));
+        verify(pendingIndexRepository).save(argThat(e -> "proj-1".equals(e.getEntityId())));
     }
 
     @Test
@@ -94,8 +113,8 @@ class ElasticsearchEventListenerTest {
                         "Owner",
                         LocalDateTime.now());
         doThrow(new RuntimeException("ES unavailable")).when(syncService).indexProject("proj-1");
-        when(pendingIndexRepository.existsByProjectIdAndStatus(
-                        "proj-1", PendingIndexStatus.PENDING))
+        when(pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                        PendingIndexType.PROJECT, "proj-1", PendingIndexStatus.PENDING))
                 .thenReturn(true);
 
         // When
@@ -146,8 +165,8 @@ class ElasticsearchEventListenerTest {
                         List.of(),
                         LocalDateTime.now());
         doThrow(new RuntimeException("ES unavailable")).when(syncService).indexProject("proj-2");
-        when(pendingIndexRepository.existsByProjectIdAndStatus(
-                        "proj-2", PendingIndexStatus.PENDING))
+        when(pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                        PendingIndexType.PROJECT, "proj-2", PendingIndexStatus.PENDING))
                 .thenReturn(false);
 
         // When
@@ -156,7 +175,7 @@ class ElasticsearchEventListenerTest {
         // Then
         verify(metricsService).incrementEsIndexFailure();
         verify(metricsService, never()).incrementEsIndexSuccess();
-        verify(pendingIndexRepository).save(argThat(e -> "proj-2".equals(e.getProjectId())));
+        verify(pendingIndexRepository).save(argThat(e -> "proj-2".equals(e.getEntityId())));
     }
 
     // ── handleProjectDeleted ──────────────────────────────────────────────

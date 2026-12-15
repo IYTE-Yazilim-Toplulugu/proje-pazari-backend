@@ -11,6 +11,7 @@ import com.iyte_yazilim.proje_pazari.infrastructure.metrics.BusinessMetricsServi
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.PendingIndexRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexStatus;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,7 +47,7 @@ public class ElasticsearchEventListener {
                     event.projectId(),
                     e.getMessage(),
                     e);
-            enqueuePendingIndex(event.projectId());
+            enqueuePendingIndex(PendingIndexType.PROJECT, event.projectId());
         }
     }
 
@@ -64,21 +65,21 @@ public class ElasticsearchEventListener {
                     event.projectId(),
                     e.getMessage(),
                     e);
-            enqueuePendingIndex(event.projectId());
+            enqueuePendingIndex(PendingIndexType.PROJECT, event.projectId());
         }
     }
 
     /**
-     * Queues a project for retry indexing, skipping the insert when a {@code PENDING} entry for the
-     * same project already exists. Avoids accumulating duplicate rows when a project fails to index
+     * Queues a project or user for retry indexing, skipping the insert when a {@code PENDING} entry
+     * for the same one already exists. Avoids accumulating duplicate rows when it fails to index
      * repeatedly during an outage.
      */
-    private void enqueuePendingIndex(String projectId) {
-        if (pendingIndexRepository.existsByProjectIdAndStatus(
-                projectId, PendingIndexStatus.PENDING)) {
+    private void enqueuePendingIndex(PendingIndexType type, String id) {
+        if (pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                type, id, PendingIndexStatus.PENDING)) {
             return;
         }
-        pendingIndexRepository.save(PendingIndexEntity.of(projectId));
+        pendingIndexRepository.save(PendingIndexEntity.of(type, id));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -89,6 +90,7 @@ public class ElasticsearchEventListener {
             syncService.indexUser(event.userId());
         } catch (Exception e) {
             log.error("Failed to re-index updated user {}: {}", event.userId(), e.getMessage(), e);
+            enqueuePendingIndex(PendingIndexType.USER, event.userId());
         }
     }
 
@@ -104,6 +106,7 @@ public class ElasticsearchEventListener {
                     event.getUserId(),
                     e.getMessage(),
                     e);
+            enqueuePendingIndex(PendingIndexType.USER, event.getUserId().toString());
         }
     }
 

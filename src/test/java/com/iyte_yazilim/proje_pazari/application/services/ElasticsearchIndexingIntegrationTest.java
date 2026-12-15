@@ -10,6 +10,7 @@ import com.iyte_yazilim.proje_pazari.infrastructure.persistence.PendingIndexRepo
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.ProjectRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.ProjectSearchRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexStatus;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexType;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.ProjectDocument;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.ProjectEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserEntity;
@@ -134,11 +135,11 @@ class ElasticsearchIndexingIntegrationTest extends IntegrationTestBase {
 
         // The retry does not delete the row; it moves it out of the PENDING queue as DONE.
         assertThat(
-                        pendingIndexRepository.existsByProjectIdAndStatus(
-                                projectId, PendingIndexStatus.PENDING))
+                        pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                                PendingIndexType.PROJECT, projectId, PendingIndexStatus.PENDING))
                 .isFalse();
         assertThat(pendingIndexRepository.findByStatus(PendingIndexStatus.DONE))
-                .anyMatch(entry -> entry.getProjectId().equals(projectId));
+                .anyMatch(entry -> entry.getEntityId().equals(projectId));
 
         ProjectDocument document = awaitIndexed(projectId);
         assertThat(document.getRequiredSkills()).containsExactlyInAnyOrder("Java", "Spring Boot");
@@ -220,8 +221,8 @@ class ElasticsearchIndexingIntegrationTest extends IntegrationTestBase {
     private void awaitPending(String projectId) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (System.nanoTime() < deadline) {
-            if (pendingIndexRepository.existsByProjectIdAndStatus(
-                    projectId, PendingIndexStatus.PENDING)) {
+            if (pendingIndexRepository.existsByEntityTypeAndEntityIdAndStatus(
+                    PendingIndexType.PROJECT, projectId, PendingIndexStatus.PENDING)) {
                 return;
             }
             Thread.sleep(250);

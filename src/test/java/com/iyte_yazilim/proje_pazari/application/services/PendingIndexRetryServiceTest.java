@@ -7,6 +7,7 @@ import com.iyte_yazilim.proje_pazari.domain.exceptions.ProjectNotFoundException;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.PendingIndexRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexStatus;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.PendingIndexType;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class PendingIndexRetryServiceTest {
 
     private PendingIndexEntity pendingEntry(String projectId) {
         PendingIndexEntity entry = new PendingIndexEntity();
-        entry.setProjectId(projectId);
+        entry.setEntityId(projectId);
         entry.setStatus(PendingIndexStatus.PENDING);
         entry.setAttemptCount(0);
         return entry;
@@ -40,6 +41,21 @@ class PendingIndexRetryServiceTest {
 
         verifyNoInteractions(syncService);
         verify(pendingIndexRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should re-index a queued user through indexUser")
+    void retryPendingIndexes_userEntry_indexesUser() {
+        PendingIndexEntity entry = pendingEntry("user-1");
+        entry.setEntityType(PendingIndexType.USER);
+        when(pendingIndexRepository.findByStatus(PendingIndexStatus.PENDING))
+                .thenReturn(List.of(entry));
+
+        retryService.retryPendingIndexes();
+
+        verify(syncService).indexUser("user-1");
+        verify(syncService, never()).indexProject(any());
+        assertEquals(PendingIndexStatus.DONE, entry.getStatus());
     }
 
     @Test
