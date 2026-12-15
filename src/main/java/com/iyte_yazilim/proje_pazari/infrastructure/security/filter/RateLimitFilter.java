@@ -30,6 +30,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final StringRedisTemplate redisTemplate;
 
+    private final ClientIpResolver clientIpResolver;
+
     @Override
     protected void doFilterInternal(
             @Nonnull HttpServletRequest request,
@@ -41,7 +43,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         Policy policy = RateLimitConfig.matchPolicy(path);
 
         if (policy != null) {
-            String clientIp = getClientIp(request);
+            String clientIp = clientIpResolver.resolveClientIp(request);
             String key = RATE_KEY_PREFIX + policy.name() + ":" + clientIp;
 
             try {
@@ -81,17 +83,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
-        }
-        return request.getRemoteAddr();
     }
 }

@@ -24,12 +24,14 @@ public class IpBanFilter extends OncePerRequestFilter {
 
     private final BanCheckService banCheckService;
 
+    private final ClientIpResolver clientIpResolver;
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        String clientIp = getClientIp(request);
+        String clientIp = clientIpResolver.resolveClientIp(request);
 
         if (isIpBanned(clientIp)) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -60,17 +62,5 @@ public class IpBanFilter extends OncePerRequestFilter {
             log.warn("Failed to check IP ban status for: {}", ip, e);
             return false;
         }
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
-        }
-        return request.getRemoteAddr();
     }
 }
