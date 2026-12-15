@@ -437,7 +437,7 @@ docker exec -i proje-pazari-db psql -U yazilim proje_pazari_db < backup.sql
 Use the built-in maintenance scheduler service:
 
 ```bash
-docker compose --profile maintenance up -d minio-backup-scheduler
+docker compose --profile maintenance up -d storage-backup-scheduler
 ```
 
 Set interval with:
@@ -512,10 +512,11 @@ POSTGRES_DB=proje_pazari_db
 POSTGRES_USER=<db_user>
 POSTGRES_PASSWORD=<db_password>
 SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/proje_pazari_db
-MINIO_ADMIN_USER=<minio_root_user>
-MINIO_ADMIN_PASSWORD=<minio_root_password>
-MINIO_APP_ACCESS_KEY=<backend_access_key>
-MINIO_APP_SECRET_KEY=<backend_secret_key>
+S3_ADMIN_ACCESS_KEY=<generate with: openssl rand -hex 20>
+S3_ADMIN_SECRET_KEY=<generate with: openssl rand -hex 20>
+S3_APP_ACCESS_KEY=<generate with: openssl rand -hex 20>
+S3_APP_SECRET_KEY=<generate with: openssl rand -hex 20>
+REDIS_PASSWORD=<generate with: openssl rand -base64 32>
 FRONTEND_URL=https://projepazari.site
 FRONTEND_VERIFY_EMAIL_PATH=/verify-email
 GF_SECURITY_ADMIN_USER=<grafana_admin>
@@ -536,7 +537,7 @@ Configure under **Settings → Secrets and variables → Actions**:
 | `GH_PAT` | Classic PAT with `repo` scope (already used by `pr-validation.yml`) |
 
 > [!NOTE]
-> Application secrets (`JWT_SECRET`, `ELASTIC_PASSWORD`, database credentials, MinIO keys, etc.)
+> Application secrets (`JWT_SECRET`, `ELASTIC_PASSWORD`, database credentials, object storage keys, etc.)
 > live in `.env.prod` **on the VPS** — they are never passed through GitHub Actions and never
 > appear in workflow logs.
 

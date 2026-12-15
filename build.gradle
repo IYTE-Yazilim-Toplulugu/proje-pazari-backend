@@ -118,7 +118,6 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:elasticsearch'
-    testImplementation 'org.testcontainers:minio'
     testImplementation 'com.redis:testcontainers-redis:2.2.4'
 
     testAnnotationProcessor 'org.projectlombok:lombok'

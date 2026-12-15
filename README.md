@@ -86,7 +86,7 @@ docker-compose up -d
 This will start:
 - PostgreSQL on port 5432
 - Redis on port 6379
-- MinIO API on port 9002 / Console on port 9003
+- Object storage (SeaweedFS, S3 API) on port 9002
 - Elasticsearch on port 9200
 - Application API on port 8080
 - Prometheus on port 9090, Grafana on port 3030, Alertmanager on port 9093 (use `--profile monitoring` flag)
@@ -108,93 +108,31 @@ gradle bootRun
 
 The application will start on **http://localhost:8080**
 
-### 5. File Storage (MinIO)
+### 5. File Storage (S3 / SeaweedFS)
 
-The application uses MinIO for file storage (profile pictures, project attachments). MinIO is S3-compatible and runs automatically with docker-compose.
+Files (profile pictures, project attachments) live in an S3-compatible object store. MinIO no
+longer publishes server images, so docker-compose runs **SeaweedFS** (`object-storage` service);
+the application keeps using the MinIO Java client, which speaks plain S3.
 
-**Local Development:**
-- MinIO API: http://localhost:9002
-- MinIO Console: http://localhost:9003
-- Default credentials: `minioadmin` / `minioadmin123`
-- Credentials can be overridden with:
-  - `MINIO_ADMIN_USER`
-  - `MINIO_ADMIN_PASSWORD`
-
-**Auto-created Buckets (via `minio-setup`):**
-- `proje-pazari-files`
-- `proje-pazari-avatars`
-- `proje-pazari-documents`
-- `proje-pazari-backups`
-
-**Default Bucket Policies:**
-- `proje-pazari-avatars`: public read (anonymous download enabled)
-- `proje-pazari-documents`: private
-- `proje-pazari-files`: private
-- `proje-pazari-backups`: private
-
-**Storage Configuration:**
-```properties
-# In application.properties
-storage.provider=minio
-minio.url=http://localhost:9002
-minio.bucket-name=proje-pazari-files
-minio.avatars-bucket=proje-pazari-avatars
-minio.documents-bucket=proje-pazari-documents
-minio.backups-bucket=proje-pazari-backups
-```
+- S3 API (local): http://localhost:9002
+- Keys come from `.env`: `S3_ADMIN_ACCESS_KEY`/`S3_ADMIN_SECRET_KEY` (setup and backups only) and
+  `S3_APP_ACCESS_KEY`/`S3_APP_SECRET_KEY` (the application, limited to its own buckets).
+- `storage-setup` creates `proje-pazari-files`, `-avatars`, `-documents` and `-backups`, enables
+  versioning on the files bucket and expires `temp/` after 7 days.
+- Avatars are publicly readable; every other bucket is private.
 
 **Object Organization:**
 ```text
-proje-pazari-avatars/users/{userId}/avatar.{ext}
+proje-pazari-avatars/users/{userId}/avatar-{ULID}.{ext}
 proje-pazari-documents/projects/{projectId}/{documentId}.{ext}
-proje-pazari-files/users/{userId}/profile/*
 proje-pazari-files/projects/{projectId}/attachments/*
 proje-pazari-files/temp/uploads/*
 ```
 
-**Production:**
-Set environment variables for your S3-compatible storage:
+**Inspecting buckets** (any S3 client works, e.g. the AWS CLI):
 ```bash
-MINIO_URL=https://your-storage-endpoint
-MINIO_ADMIN_USER=your-admin-user
-MINIO_ADMIN_PASSWORD=your-admin-password
-MINIO_APP_ACCESS_KEY=your-app-access-key
-MINIO_APP_SECRET_KEY=your-app-secret-key
-MINIO_CREATE_BACKEND_USER=true
-MINIO_FILES_BUCKET=proje-pazari-files
-MINIO_AVATARS_BUCKET=proje-pazari-avatars
-MINIO_DOCUMENTS_BUCKET=proje-pazari-documents
-MINIO_BACKUPS_BUCKET=proje-pazari-backups
-SPRING_PROFILES_ACTIVE=prod
-```
-
-**Migrating from Local Storage:**
-If you have existing files in the `./uploads` folder, run the migration script:
-```bash
-# Install MinIO client first
-curl https://dl.min.io/client/mc/release/linux-amd64/mc -o mc
-chmod +x mc && sudo mv mc /usr/local/bin/
-
-# Run migration
-./scripts/migrate-to-minio.sh
-```
-
-**Common MinIO `mc` Operations:**
-```bash
-# List buckets
-mc ls myminio
-
-# List files in files bucket
-mc ls myminio/proje-pazari-files
-
-# Upload a file
-mc cp ./myfile.pdf myminio/proje-pazari-files/projects/proj-123/
-
-# Download a file
-mc cp myminio/proje-pazari-files/projects/proj-123/myfile.pdf ./
-
-# Bucket usage
-mc du myminio/proje-pazari-files
+docker compose run --rm --no-deps --entrypoint aws storage-setup \
+  --endpoint-url http://object-storage:8333 s3 ls s3://proje-pazari-files --recursive
 ```
 
 For full storage architecture, policies, backup, retention, and troubleshooting, see `STORAGE.md`.
@@ -208,13 +146,14 @@ docker compose --profile monitoring up -d prometheus alertmanager grafana
 - Alertmanager UI: http://localhost:9093
 - Grafana UI: http://localhost:3030 (default `admin` / `admin`)
 
-**Automated MinIO Backups (Daily by default):**
+**Automated object storage backups (daily by default):**
 ```bash
-docker compose --profile maintenance up -d minio-backup-scheduler
+docker compose --profile maintenance up -d storage-backup-scheduler
 ```
 
 - Uses `BACKUP_INTERVAL_SECONDS` (default `86400`)
-- Writes timestamped backups under `./backups/minio/`
+- Writes timestamped backups under `./backups/object-storage/`; restore with
+  `scripts/restore-object-storage.sh <backup-dir>`
 
 **pgAdmin — Database Management UI:**
 ```bash

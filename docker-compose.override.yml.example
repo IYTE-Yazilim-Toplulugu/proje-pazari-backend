@@ -2,7 +2,7 @@
 # Docker Compose merges this automatically with docker-compose.yml.
 #
 #   cp docker-compose.override.yml.example docker-compose.override.yml
-#   docker compose up -d postgres redis minio elasticsearch
+#   docker compose up -d postgres redis object-storage storage-setup elasticsearch
 #   ./gradlew bootRun
 
 services:
@@ -14,10 +14,9 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
 
-  minio:
+  object-storage:
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:9000:8333"
 
   elasticsearch:
     ports:

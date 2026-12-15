@@ -15,14 +15,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
-import org.testcontainers.containers.MinIOContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Integration tests for MinioStorageAdapter using Testcontainers. These tests run against a real
- * MinIO instance in a Docker container.
+ * S3-compatible server (SeaweedFS, as in docker-compose) in a Docker container.
  *
  * <p>These tests require Docker to be available. If Docker is not accessible, tests will be skipped
  * automatically via @Testcontainers(disabledWithoutDocker = true).
@@ -33,19 +35,33 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers(disabledWithoutDocker = true)
 class MinioStorageAdapterIntegrationTest {
 
-    private static final String ACCESS_KEY = "minioadmin";
-    private static final String SECRET_KEY = "minioadmin123";
+    private static final String ACCESS_KEY = "test-admin";
+    private static final String SECRET_KEY = "test-admin-secret";
+    private static final String APP_ACCESS_KEY = "test-app";
+    private static final String APP_SECRET_KEY = "test-app-secret";
     private static final String BUCKET_NAME = "test-bucket";
+    private static final int S3_PORT = 8333;
 
+    /**
+     * MinIO no longer publishes server images, so production runs SeaweedFS's S3 gateway. The
+     * container starts with the same entrypoint as docker-compose, so the identities it generates
+     * (admin, bucket-scoped app account, anonymous avatar reads) are tested here as well.
+     */
     @Container
-    static MinIOContainer minioContainer =
-            // MinIO no longer publishes images to Docker Hub; Quay hosts the same tags.
-            new MinIOContainer(
-                            DockerImageName.parse(
-                                            "quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z")
-                                    .asCompatibleSubstituteFor("minio/minio"))
-                    .withUserName(ACCESS_KEY)
-                    .withPassword(SECRET_KEY)
+    static GenericContainer<?> s3Container =
+            new GenericContainer<>(DockerImageName.parse("chrislusf/seaweedfs:4.58"))
+                    .withCopyFileToContainer(
+                            MountableFile.forHostPath("docker/seaweedfs/entrypoint.sh"),
+                            "/sw-entrypoint.sh")
+                    .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/bin/sh"))
+                    .withCommand("/sw-entrypoint.sh")
+                    .withEnv("S3_ADMIN_ACCESS_KEY", ACCESS_KEY)
+                    .withEnv("S3_ADMIN_SECRET_KEY", SECRET_KEY)
+                    .withEnv("S3_APP_ACCESS_KEY", APP_ACCESS_KEY)
+                    .withEnv("S3_APP_SECRET_KEY", APP_SECRET_KEY)
+                    .withEnv("S3_FILES_BUCKET", BUCKET_NAME)
+                    .withExposedPorts(S3_PORT)
+                    .waitingFor(Wait.forHttp("/healthz").forPort(S3_PORT))
                     .withStartupTimeout(java.time.Duration.ofSeconds(120));
 
     private MinioStorageAdapter adapter;
@@ -60,9 +76,8 @@ class MinioStorageAdapterIntegrationTest {
     @BeforeEach
     void setUp() {
         assumeTrue(
-                minioContainer != null && minioContainer.isRunning(),
-                "MinIO container should be running");
-        String minioUrl = minioContainer.getS3URL();
+                s3Container != null && s3Container.isRunning(), "S3 container should be running");
+        String minioUrl = s3Url();
 
         // Create a real SimpleMeterRegistry for timer metrics
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
@@ -192,5 +207,55 @@ class MinioStorageAdapterIntegrationTest {
         // Then
         assertNotNull(url);
         assertTrue(adapter.exists(path));
+    }
+
+    private static String s3Url() {
+        return "http://" + s3Container.getHost() + ":" + s3Container.getMappedPort(S3_PORT);
+    }
+
+    @Test
+    void appAccountCanUseItsBucketsButNotOthers() {
+        // Buckets are created by the admin (the storage-setup container in docker-compose).
+        adapter.store(
+                new FileUpload("seed.txt", "text/plain", "seed".getBytes(), 4), "seed/seed.txt");
+        MinioStorageAdapter appAdapter =
+                new MinioStorageAdapter(s3Url(), APP_ACCESS_KEY, APP_SECRET_KEY, BUCKET_NAME);
+        byte[] content = "app".getBytes();
+
+        appAdapter.store(
+                new FileUpload("a.txt", "text/plain", content, content.length), "app/a.txt");
+        assertTrue(appAdapter.exists("app/a.txt"));
+
+        MinioStorageAdapter otherBucket =
+                new MinioStorageAdapter(
+                        s3Url(), APP_ACCESS_KEY, APP_SECRET_KEY, "not-an-app-bucket");
+        assertThrows(
+                FileStorageException.class,
+                () ->
+                        otherBucket.store(
+                                new FileUpload("b.txt", "text/plain", content, content.length),
+                                "b.txt"));
+    }
+
+    @Test
+    void avatarsArePublicButFilesAreNot() throws Exception {
+        byte[] content = "avatar".getBytes();
+        adapter.store(
+                new FileUpload("a.png", "image/png", content, content.length),
+                "proje-pazari-avatars/users/u1/avatar-1.png");
+        adapter.store(
+                new FileUpload("doc.pdf", "application/pdf", content, content.length),
+                "private/doc.pdf");
+
+        assertEquals(200, anonymousGet("/proje-pazari-avatars/users/u1/avatar-1.png"));
+        assertEquals(403, anonymousGet("/" + BUCKET_NAME + "/private/doc.pdf"));
+    }
+
+    private static int anonymousGet(String path) throws Exception {
+        var request =
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create(s3Url() + path)).build();
+        return java.net.http.HttpClient.newHttpClient()
+                .send(request, java.net.http.HttpResponse.BodyHandlers.discarding())
+                .statusCode();
     }
 }

@@ -51,7 +51,7 @@ echo -e "${MAGENTA}╚═══════════════════�
 # ─── 1. Docker service health ─────────────────────────────────────────────
 section "1. Docker service health"
 SERVICES=(proje-pazari-app proje-pazari-prometheus proje-pazari-grafana
-          proje-pazari-postgres proje-pazari-redis proje-pazari-minio)
+          proje-pazari-postgres proje-pazari-redis proje-pazari-object-storage)
 for svc in "${SERVICES[@]}"; do
   status=$(docker inspect --format='{{.State.Status}} {{.State.Health.Status}}' "$svc" 2>/dev/null || echo "not found")
   if [[ "$status" == "not found" ]]; then
