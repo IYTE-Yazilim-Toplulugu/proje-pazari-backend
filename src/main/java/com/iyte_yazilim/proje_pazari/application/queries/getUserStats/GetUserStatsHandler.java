@@ -29,7 +29,10 @@ public class GetUserStatsHandler
         Map<String, Long> usersByEmailDomain = new HashMap<>();
         List<UserEntity> allUsers = userRepository.findAll();
         for (UserEntity user : allUsers) {
-            String domain = user.getEmail().substring(user.getEmail().indexOf('@'));
+            String email = user.getEmail();
+            int at = email == null ? -1 : email.indexOf('@');
+            // Malformed rows must not take the whole admin statistics page down.
+            String domain = at >= 0 ? email.substring(at) : "unknown";
             usersByEmailDomain.merge(domain, 1L, Long::sum);
         }
 
