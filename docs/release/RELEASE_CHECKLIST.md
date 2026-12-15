@@ -21,7 +21,7 @@ Backend (proje-pazari-backend):
 1. #179 mail → #180 compose sertleştirme → #181 SeaweedFS → #187 herkese açık depolama URL'si
 2. #177 güvenilir proxy → #186 rate limit kapsamı
 3. #183 actuator/swagger/CORS/dosyalar. **#180 ile aynı anda ya da ondan sonra** merge edilmeli (healthcheck).
-4. #178 arama indeksleme, #182 KVKK rıza → #184 silme/dışa aktarma, #185 kullanıcı şikâyeti
+4. #182 KVKK rıza → #184 silme/dışa aktarma, #185 kullanıcı şikâyeti. #178 arama indeksleme **#182'den sonra** gelmeli: #182 Flyway V7'yi, #178 V8'i ekliyor. V8 önce uygulanırsa Flyway V7'yi reddeder.
 5. #193 refresh gövdede, #188 OpenAPI export, #189 ops belgeleri, #190 Dependabot, #191 kapsam, #192 k6
 
 Birlikte merge edilmesi gereken çiftler (biri tek başına giderse uygulama bozulur):
@@ -104,6 +104,10 @@ docker compose -p smoke ... down -v   # bittiğinde
 ```
 
 Provada çıkanlar:
-- Uygulama hataları, ikisi de düzeltildi: kapalı `/v3/api-docs` gibi eşleşmeyen yollar 500 dönüyordu, artık 404 (#183'e commit). "Projelerim" sayfasındaki "Yeni Proje" butonunun çevirisi eksikti (#131'e commit).
+- Uygulama hataları, hepsi düzeltildi:
+  - Kapalı `/v3/api-docs` gibi eşleşmeyen yollar 500 dönüyordu, artık 404 (#183).
+  - "Projelerim" sayfasındaki "Yeni Proje" butonunun çevirisi eksikti (proje-pazari#131).
+  - Kayıtta, hiç var olmayan `welcome.html` şablonuyla ikinci bir mail gönderilmeye çalışılıyor ve her seferinde hata alındığı halde "sent successfully" loglanıyordu. Bu kopya handler silindi; doğrulama maili `EmailVerificationEventHandler`'dan gidiyor (#179).
+  - Kullanıcı indekslemesi düşerse yeniden denenmiyordu. Projelerdeki yeniden deneme kuyruğu kullanıcıları da kapsayacak şekilde genişletildi (V8, #178).
 - Ortama özgü, overlay'de çözüldü: Mailpit STARTTLS desteklemiyor (prod'da STARTTLS zorunlu kalıyor). FE server action'ları API'ye `NEXT_PUBLIC_API_BASE_URL` ile gidiyor, bu yüzden frontend container'ı bu adrese ulaşabilmeli. Prod'da bu herkese açık API domain'i olmalı, `localhost` olmamalı. Disk %90'ın üstündeyse Elasticsearch shard atamıyor ve indeksleme 503 ile düşüyor. Prod sunucusunda disk izlenmeli.
-- Bilinen eksik: indeksleme başarısız olursa yeniden denenmiyor. ES geri gelince eksik dokümanlar için reindex gerekir (bkz. bölüm 2'deki reindex adımı).
+- ES kesintisinde başarısız olan indekslemeler `pending_index` kuyruğundan dakikada bir, 10 denemeye kadar tekrarlanıyor. Daha uzun bir kesintiden sonra `FAILED` kalan kayıtlar için bölüm 2'deki reindex adımı çalıştırılır.
