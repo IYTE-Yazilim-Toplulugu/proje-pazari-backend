@@ -22,3 +22,9 @@ services:
   elasticsearch:
     ports:
       - "127.0.0.1:9200:9200"
+
+  # Local-dev only defaults; docker-compose.yml requires these vars (no defaults) in prod.
+  pgadmin:
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@proje-pazari.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin123}
