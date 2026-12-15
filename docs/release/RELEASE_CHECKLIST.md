@@ -7,6 +7,9 @@ Sürümü insan yapar. Bu liste, 15.12.2026'da açılan PR'lar `dev`'e merge edi
 Bazı PR'lar birbirine bağlı ve bir kısmı bir öncekinin dalından açıldı (taban dal PR'da yazıyor). Bir taban dal merge edilince GitHub sonraki PR'ı otomatik olarak `dev`'e yeniden hedefler.
 
 Frontend (proje-pazari):
+
+> **CI notu:** FE `dev`'de CI workflow'u yok, onu #123 ekliyor. #123 dışındaki FE PR'larında bu yüzden henüz hiç kontrol koşmadı. #123 merge edilince diğerleri `dev`'e yeniden hedeflenir ve CI koşar. Bütün FE PR'larının birleşik hali yerelde lint, tsc, 283 jest testi ve `next build`'den geçti.
+
 1. #123 WP0 (CI, tek lockfile). Diğer FE PR'larının çoğu bunun üzerinde.
 2. #124 rotalar → #127 CSP
 3. #126 API tipleri → #130 → #131 → #132 (proje CRUD), #133 (admin), #136 (şikâyet butonu), #135 (httpOnly refresh)
@@ -43,8 +46,13 @@ Yerelde bilinen merge çakışmaları (hepsi entegrasyon dalında çözüldü):
   - `S3_ADMIN_ACCESS_KEY`/`SECRET`, `S3_APP_ACCESS_KEY`/`SECRET`, `S3_PUBLIC_URL`
   - `TRUSTED_PROXIES` (reverse proxy'nin app'e bağlandığı adres; varsayılan `172.16.0.0/12`)
   - `CORS_ALLOWED_ORIGINS` (gerekirse), `MANAGEMENT_PORT` (varsayılan 8081)
-  - Frontend build argümanları: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_FILES_ORIGIN`
+  - Frontend build argümanları: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_FILES_ORIGIN`. `NEXT_PUBLIC_API_BASE_URL` herkese açık API adresi olmalı (`localhost` ya da yalnızca tarayıcının ulaşabildiği bir adres olmamalı), çünkü FE sunucusu da (server action'lar) bu adrese istek atıyor.
+  - `APP_LEGAL_PRIVACY_VERSION`, `APP_LEGAL_TERMS_VERSION`: varsayılan `2026-12-draft`. Kesinleşen KVKK metinlerinin sürümüyle değiştirilir (TODO(insan): aydınlatma metni ve kullanım koşulları hukuk onaylı olmalı, FE `/privacy` ve `/terms` sayfaları güncellenmeli).
 - [ ] Reverse proxy (Caddy örneği: `deployment/caddy/`), DNS ve TLS; depolama için `files.` alt alanı (STORAGE.md).
+- [ ] SMTP: sağlayıcı STARTTLS desteklemeli (uygulamada zorunlu). Gönderen alan adı için SPF, DKIM ve DMARC kayıtları (TODO(insan)).
+- [ ] FE deploy pipeline'ı (TODO(insan): repoda FE için CD yok; imaj `Dockerfile` ile, build argümanları yukarıda).
+- [ ] GitHub: `dev` ve `main` için zorunlu kontroller (BE `CI Gate`, FE `CI`) branch protection'a eklenir. FE E2E için `TEST_USER_EMAIL` ve `TEST_USER_PASSWORD` secret'ları tanımlanır (`.github/workflows/e2e.yml`).
+- [ ] Sunucu diski izleniyor: Elasticsearch disk %90'ı geçince shard atamayı durdurur ve indeksleme 503 ile düşer.
 - [ ] Prometheus app hedefi `app:8081` (yönetim portu), depolama hedefi `object-storage:9327`.
 - [ ] Smoke testi (bölüm 4) staging'de yeşil.
 - [ ] k6 `load/k6/browse.js` staging'de koşturuldu; p95 eşikleri ve Hikari havuzu değerlendirildi.
@@ -53,7 +61,7 @@ Yerelde bilinen merge çakışmaları (hepsi entegrasyon dalında çözüldü):
 
 `main` 9 ay geride. Canlı veritabanı varsa:
 - [ ] **Veritabanı yedeği** alındı (`scripts/backup-database.sh`) ve geri yükleme provası yapıldı (`docs/BACKUP.md`).
-- [ ] **Flyway V4 baseline** (DEPLOYMENT.md, "Existing database: mandatory explicit V4 baseline"): önce geri yüklenmiş bir kopyada `baseline -baselineVersion=4` ve `validate`, uygulama kopyaya karşı sağlıklı açılıyor; sonra yazmalar durdurulup yeni yedekle production'da aynı adımlar. V5, V6 ve V7 (`user_consents`) bundan sonra normal migrasyonla uygulanır.
+- [ ] **Flyway V4 baseline** (DEPLOYMENT.md, "Existing database: mandatory explicit V4 baseline"): önce geri yüklenmiş bir kopyada `baseline -baselineVersion=4` ve `validate`, uygulama kopyaya karşı sağlıklı açılıyor; sonra yazmalar durdurulup yeni yedekle production'da aynı adımlar. V5–V8 (V7 `user_consents`, V8 `pending_index` genelleştirmesi) bundan sonra normal migrasyonla uygulanır.
 - [ ] **MinIO verisini taşıma** (STORAGE.md, "Moving existing MinIO data"): yeni compose çekilmeden önce eski sürümde `docker compose --profile maintenance up minio-backup`; yeni sürümde `scripts/restore-object-storage.sh backups/minio/<timestamp>`; avatar ve ekin tarayıcıda açıldığı görülür.
 - [ ] **Elasticsearch yeniden indeksleme** (eski dokümanlarda e-posta var ve eski projeler hiç indekslenmemiş): `POST /api/v1/admin/elasticsearch/reindex/projects` ve `/users`.
 - [ ] Mevcut kullanıcıların rıza kaydı yok. Yeniden onay istenip istenmeyeceği hukukun kararı (TODO(insan)).
