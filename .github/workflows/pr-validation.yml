@@ -75,6 +75,15 @@ jobs:
           name: coverage-report
           path: build/reports/jacoco/
 
+      # Written by OpenApiExportTest; the frontend generates its API types from this file.
+      - name: Upload OpenAPI document
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: build/openapi.json
+          if-no-files-found: warn
+
   # Single job set as Required Status Check in branch protection.
   # Fails explicitly when any upstream job fails — prevents merging
   # even if GH_PAT is absent and auto-draft didn't trigger.
