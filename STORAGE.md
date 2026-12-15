@@ -56,7 +56,7 @@ the object store, for example with Caddy:
 
 ```caddyfile
 files.{$SITE_DOMAIN} {
-	reverse_proxy 127.0.0.1:9002
+    reverse_proxy 127.0.0.1:9002
 }
 ```
 
