@@ -1,178 +1,85 @@
-# Storage Infrastructure (MinIO)
+# File Storage
 
-## Overview
+Uploaded files (profile pictures, project attachments, documents) are stored in an S3-compatible
+object store.
 
-The backend uses MinIO as an S3-compatible object storage backend.
+## Why SeaweedFS
 
-- API endpoint (local): `http://localhost:9002`
-- Console (local): `http://localhost:9003`
-- Default admin credentials (local): `minioadmin` / `minioadmin123`
-- Default app bucket: `proje-pazari-files`
+MinIO, which this project used before, no longer publishes server or `mc` client images
+(`minio/minio`, `quay.io/minio/minio` and `minio/mc` cannot be pulled any more). The application
+only uses standard S3 operations (buckets, put/get/stat/delete/list, presigned URLs), so the server
+was replaced by [SeaweedFS](https://github.com/seaweedfs/seaweedfs) (Apache-2.0) and the code was
+left unchanged: `MinioStorageAdapter` and the `minio.*` settings are the **client** side (MinIO's
+Java SDK speaks plain S3). `MinioStorageAdapterIntegrationTest` runs against the same SeaweedFS
+image and entrypoint as docker-compose.
 
-MinIO data is persisted through the `minio_data` Docker volume, so objects survive container restarts.
+## Services (docker-compose)
 
-## Services
+| Service | Image | Role |
+|---|---|---|
+| `object-storage` | `chrislusf/seaweedfs:4.58` | S3 API on port 8333 (host: `127.0.0.1:9002`), metrics on 9327 |
+| `storage-setup` | `amazon/aws-cli:2.44.0` | One-shot: buckets, versioning on files, `temp/` expires after 7 days |
+| `storage-backup` | `amazon/aws-cli:2.44.0` | `maintenance` profile: copies buckets to `./backups/object-storage/<timestamp>` |
+| `storage-backup-scheduler` | `amazon/aws-cli:2.44.0` | `maintenance` profile: runs the backup every `BACKUP_INTERVAL_SECONDS` (default 86400) |
 
-`docker-compose.yml` defines:
+## Access control
 
-- `minio`: main object storage service
-- `minio-setup`: one-shot initialization service (creates buckets and policies)
-- `minio-backup`: optional maintenance profile service to mirror buckets into `./backups`
-- `minio-backup-scheduler`: optional maintenance profile service for recurring backups
+`docker/seaweedfs/entrypoint.sh` writes SeaweedFS's identity file from the environment at start-up,
+so no key is stored in the repository:
+
+| Identity | Keys | Permissions |
+|---|---|---|
+| admin | `S3_ADMIN_ACCESS_KEY` / `S3_ADMIN_SECRET_KEY` | everything; used only by setup and backup containers |
+| app | `S3_APP_ACCESS_KEY` / `S3_APP_SECRET_KEY` | read/write/list on the four application buckets only |
+| anonymous | – | read on the avatars bucket (public profile pictures) |
+
+The application receives the app keys as `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`.
 
 ## Buckets
 
-Buckets created automatically by `docker/minio/init.sh`:
+| Bucket | Access | Content |
+|---|---|---|
+| `proje-pazari-files` | private, versioned | attachments, `temp/` uploads (expire after 7 days) |
+| `proje-pazari-avatars` | public read | `users/{userId}/avatar-{ULID}.{ext}` |
+| `proje-pazari-documents` | private | project documents |
+| `proje-pazari-backups` | private | reserved for backups |
 
-- `proje-pazari-files`
-- `proje-pazari-avatars`
-- `proje-pazari-documents`
-- `proje-pazari-backups`
+Names can be changed with `S3_FILES_BUCKET`, `S3_AVATARS_BUCKET`, `S3_DOCUMENTS_BUCKET` and
+`S3_BACKUPS_BUCKET`.
 
-## Policies
-
-Default policy setup:
-
-- `proje-pazari-avatars`: anonymous download enabled (public avatar reads)
-- `proje-pazari-documents`: private
-- `proje-pazari-files`: private
-- `proje-pazari-backups`: private
-
-Additional defaults:
-
-- Versioning enabled on `proje-pazari-files`
-- Lifecycle rule deletes `temp/` objects in `proje-pazari-files` older than 7 days
-
-## Object Naming
-
-Current organized naming conventions:
-
-- Avatars: `proje-pazari-avatars/users/{userId}/avatar-{ULID}.{ext}` (each replacement upload gets a distinct key)
-- Project documents: `proje-pazari-documents/projects/{projectId}/{documentId}.{ext}`
-- Generic files: `proje-pazari-files/{domain-specific-path}`
-
-Suggested project-level paths for generic files:
-
-- `users/{userId}/profile/`
-- `users/{userId}/documents/`
-- `projects/{projectId}/attachments/`
-- `projects/{projectId}/images/`
-- `projects/{projectId}/documents/`
-- `temp/uploads/`
-
-## Health & Diagnostics
-
-Admin endpoint:
-
-- `GET /api/v1/admin/storage/health`
-
-Response includes:
-
-- adapter/provider name
-- availability (`available`)
-- total/used bytes when available
-- bucket list
-- check timestamp
-
-## Backup
-
-Manual backup with maintenance profile:
+## Backup and restore
 
 ```bash
-docker compose --profile maintenance up minio-backup
+# one-off backup
+docker compose --profile maintenance run --rm storage-backup
+# recurring backups
+docker compose --profile maintenance up -d storage-backup-scheduler
+# restore (asks for confirmation; re-running only copies missing objects)
+scripts/restore-object-storage.sh backups/object-storage/<timestamp>
 ```
 
-This runs `scripts/backup-minio.sh`, which mirrors:
+Backups stay on the same server. TODO(insan): copy `./backups` to an off-site location.
 
-- `proje-pazari-files` -> `./backups/minio/{timestamp}/files`
-- `proje-pazari-avatars` -> `./backups/minio/{timestamp}/avatars`
-- `proje-pazari-documents` -> `./backups/minio/{timestamp}/documents`
+## Moving existing MinIO data (one-time, production)
 
-Automated recurring backups:
+The old `minio_data` volume uses MinIO's on-disk format, which SeaweedFS cannot read. Move the
+objects through a backup. The old MinIO image is still in the server's local Docker cache as long
+as it is not pruned, so do step 1 **before** pulling the new compose file.
 
-```bash
-docker compose --profile maintenance up -d minio-backup-scheduler
-```
-
-Scheduler config:
-
-- `BACKUP_INTERVAL_SECONDS` (default `86400`, i.e. daily)
-
-## Monitoring
-
-Optional monitoring stack is available through Docker Compose profile:
-
-```bash
-docker compose --profile monitoring up -d prometheus alertmanager grafana
-```
-
-- Prometheus: `http://localhost:9090`
-- Alertmanager: `http://localhost:9093`
-- Grafana: `http://localhost:3030`
-
-Configured scrapes:
-
-- backend actuator: `/actuator/prometheus`
-- MinIO cluster metrics: `/minio/v2/metrics/cluster`
-
-Alert rules configured:
-
-- `MinIOStorageUsageHigh` (>80% for 10m)
-- `MinIOStorageUsageCritical` (>90% for 5m)
-- `MinIODown` (target down for 2m)
-
-Local MinIO metrics are enabled with:
-
-- `MINIO_PROMETHEUS_AUTH_TYPE=public`
-
-For production, prefer token-based metrics auth and private network access.
-
-## Service Accounts
-
-Optional backend user bootstrap is supported in `docker/minio/init.sh`:
-
-- `MINIO_CREATE_BACKEND_USER=true`
-- `MINIO_APP_ACCESS_KEY=<backend-user>`
-- `MINIO_APP_SECRET_KEY=<backend-password>`
-
-When enabled, setup script creates/updates the backend user and attaches `readwrite` policy.
-
-## Common `mc` Commands
-
-```bash
-mc alias set myminio http://localhost:9002 minioadmin minioadmin123
-mc ls myminio
-mc ls myminio/proje-pazari-files
-mc du myminio/proje-pazari-files
-mc share download myminio/proje-pazari-files/path/to/object --expire=7d
-```
+1. On the currently deployed version, mirror the buckets:
+   `docker compose --profile maintenance up minio-backup`
+   (writes `./backups/minio/<timestamp>/{files,avatars,documents}`). Check that the file counts
+   match what you expect.
+2. Deploy the new version with the `S3_*` keys set in `.env` (see `.env.example`).
+   `storage-setup` creates the buckets.
+3. Restore: `scripts/restore-object-storage.sh backups/minio/<timestamp>`
+   (the script recognises the old `files/avatars/documents` layout).
+4. Open a profile picture and a project attachment in the browser to confirm.
+5. After a successful check, the old volume can be removed: `docker volume rm <project>_minio_data`.
 
 ## Troubleshooting
 
-1. Console not accessible
-- Check container: `docker compose ps minio`
-- Check logs: `docker compose logs minio`
-- Verify ports `9002` and `9003` are free
-
-2. Buckets missing
-- Check setup logs: `docker compose logs minio-setup`
-- Re-run setup: `docker compose up minio-setup`
-
-3. Upload fails from backend
-- Verify app env vars: `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`
-- Verify bucket permissions and bucket names
-- Check backend logs for `FileStorageException`
-
-4. Storage health endpoint reports unavailable
-- Verify MinIO container health
-- Verify backend can reach `MINIO_URL` from its network
-
-## Migration (Local Files -> MinIO)
-
-Use existing migration script:
-
-```bash
-./scripts/migrate-to-minio.sh
-```
-
-The script uploads files from `./uploads` to MinIO and provides SQL guidance for updating stored paths.
+- Setup logs: `docker compose logs storage-setup`; re-run with `docker compose up storage-setup`.
+- `No writable volumes and no free volumes left` in `object-storage` logs: the disk is (nearly) full.
+  SeaweedFS reserves space per bucket in volumes of `S3_VOLUME_SIZE_LIMIT_MB` (default 1024 MB).
+- Metrics: Prometheus job `object-storage`; alerts in `docker/prometheus/alerts.yml`.

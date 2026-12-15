@@ -62,7 +62,7 @@
 │  └────────────────────┘                                          │  │  │
 │                                                                   │  │  │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────────┐ │  │  │
-│  │PostgreSQL│  │  Redis   │  │  MinIO   │  │ Elasticsearch    │ │  │  │
+│  │PostgreSQL│  │  Redis   │  │SeaweedFS │  │ Elasticsearch    │ │  │  │
 │  │  :5432   │  │  :6379   │  │:9002/9003│  │    :9200         │ │  │  │
 │  └──────────┘  └──────────┘  └──────────┘  └──────────────────┘ │  │  │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -528,7 +528,7 @@ public void decrementActiveSearchQueries() { activeSearchQueries.decrementAndGet
    ```promql
    sum by (uri, status) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
    ```
-3. Check downstream dependencies (DB, Redis, MinIO, Elasticsearch).
+3. Check downstream dependencies (DB, Redis, object storage, Elasticsearch).
 
 **Resolution:**
 - Fix the code bug causing exceptions.
@@ -719,30 +719,30 @@ public void decrementActiveSearchQueries() { activeSearchQueries.decrementAndGet
 
 ---
 
-### MinIO Alerts
+### Object Storage Alerts
 
 #### `MinioUploadFailureRateHigh` (warning — upload failure > 5% for 3 min)
 
 **What it means:** More than 5% of file upload attempts are failing.
 
 **Immediate steps:**
-1. Check MinIO container health:
+1. Check the object storage container health:
    ```bash
-   docker-compose ps minio
-   curl http://localhost:9002/minio/health/live
+   docker compose ps object-storage
+   curl http://localhost:9002/healthz
    ```
 2. Check free disk space:
    ```bash
-   docker exec proje-pazari-minio df -h /data
+   docker exec proje-pazari-object-storage df -h /data
    ```
-3. Review MinIO logs:
+3. Review object storage logs:
    ```bash
-   docker-compose logs --tail=50 minio
+   docker compose logs --tail=50 object-storage
    ```
 
 **Resolution:**
-- Free disk space or expand the MinIO volume.
-- Restart MinIO if it is in a degraded state.
+- Free disk space or expand the `object_storage_data` volume.
+- Restart `object-storage` if it is in a degraded state.
 
 ---
 
@@ -751,10 +751,10 @@ public void decrementActiveSearchQueries() { activeSearchQueries.decrementAndGet
 **What it means:** File uploads are taking an unusually long time.
 
 **Steps:**
-1. Check network throughput between the app and MinIO containers.
-2. Check MinIO disk I/O:
+1. Check network throughput between the app and object-storage containers.
+2. Check object storage disk I/O:
    ```bash
-   docker stats proje-pazari-minio
+   docker stats proje-pazari-object-storage
    ```
 3. Consider checking if large files are driving the p95 up — review `file.max-size` config.
 

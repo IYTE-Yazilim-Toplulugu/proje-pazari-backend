@@ -90,7 +90,7 @@ Write-Host "╚═════════════════════�
 # ─── 1. Docker service health ──────────────────────────────────────────────
 Section "1. Docker service health"
 $services = @("proje-pazari-app","proje-pazari-prometheus","proje-pazari-grafana",
-              "proje-pazari-postgres","proje-pazari-redis","proje-pazari-minio")
+              "proje-pazari-postgres","proje-pazari-redis","proje-pazari-object-storage")
 $dockerPs = docker ps --format "{{.Names}}:::{{.Status}}" 2>$null
 foreach ($svc in $services) {
     $line = $dockerPs | Where-Object { $_ -like "$svc:::*" }

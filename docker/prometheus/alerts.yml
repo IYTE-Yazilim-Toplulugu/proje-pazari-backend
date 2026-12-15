@@ -1,32 +1,32 @@
 groups:
-  - name: minio-storage-alerts
+  - name: object-storage-alerts
     rules:
-      - alert: MinIOStorageUsageHigh
-        expr: (1 - (sum(minio_cluster_capacity_usable_free_bytes) / sum(minio_cluster_capacity_usable_total_bytes))) * 100 > 80
+      - alert: ObjectStorageUsageHigh
+        expr: (1 - (sum(SeaweedFS_volumeServer_resource{type="avail"}) / sum(SeaweedFS_volumeServer_resource{type="all"}))) * 100 > 80
         for: 10m
         labels:
           severity: warning
-          service: minio
+          service: object-storage
         annotations:
-          summary: "MinIO storage usage is above 80%"
-          description: "MinIO cluster storage utilization has been above 80% for at least 10 minutes."
+          summary: "Object storage disk usage is above 80%"
+          description: "The disk holding SeaweedFS volumes has been above 80% for at least 10 minutes."
 
-      - alert: MinIOStorageUsageCritical
-        expr: (1 - (sum(minio_cluster_capacity_usable_free_bytes) / sum(minio_cluster_capacity_usable_total_bytes))) * 100 > 90
+      - alert: ObjectStorageUsageCritical
+        expr: (1 - (sum(SeaweedFS_volumeServer_resource{type="avail"}) / sum(SeaweedFS_volumeServer_resource{type="all"}))) * 100 > 90
         for: 5m
         labels:
           severity: critical
-          service: minio
+          service: object-storage
         annotations:
-          summary: "MinIO storage usage is above 90%"
-          description: "MinIO cluster storage utilization is critically high and above 90%."
+          summary: "Object storage disk usage is above 90%"
+          description: "The disk holding SeaweedFS volumes is critically full (above 90%)."
 
-      - alert: MinIODown
-        expr: up{job="minio"} == 0
+      - alert: ObjectStorageDown
+        expr: up{job="object-storage"} == 0
         for: 2m
         labels:
           severity: critical
-          service: minio
+          service: object-storage
         annotations:
-          summary: "MinIO target is down"
-          description: "Prometheus cannot scrape MinIO metrics endpoint for more than 2 minutes."
+          summary: "Object storage target is down"
+          description: "Prometheus cannot scrape the SeaweedFS metrics endpoint for more than 2 minutes."

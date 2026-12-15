@@ -40,50 +40,57 @@ services:
       - proje-pazari-network
     restart: always
 
-  minio:
-    # TODO(insan): MinIO no longer publishes pullable images on Docker Hub or Quay (checked 2026-12-15);
-    # choose a source (self-built image, private registry mirror or another S3-compatible store) and pin it.
-    image: quay.io/minio/minio:latest
-    container_name: proje-pazari-minio
-    command: server /data --console-address ":9001"
+  # S3-compatible object storage. MinIO stopped publishing server images, so SeaweedFS
+  # (Apache-2.0) serves the same S3 API; the application still talks to it with the MinIO Java
+  # client. Identities (admin, bucket-scoped app account, anonymous avatar reads) are generated
+  # from the environment by docker/seaweedfs/entrypoint.sh.
+  object-storage:
+    image: chrislusf/seaweedfs:4.58
+    container_name: proje-pazari-object-storage
+    entrypoint: ["/bin/sh", "/sw-entrypoint.sh"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ADMIN_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ADMIN_PASSWORD:-minioadmin123}
-      MINIO_PROMETHEUS_AUTH_TYPE: ${MINIO_PROMETHEUS_AUTH_TYPE:-public}
+      S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?S3_ADMIN_ACCESS_KEY is required}
+      S3_ADMIN_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?S3_ADMIN_SECRET_KEY is required}
+      S3_APP_ACCESS_KEY: ${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY is required}
+      S3_APP_SECRET_KEY: ${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY is required}
+      S3_FILES_BUCKET: ${S3_FILES_BUCKET:-proje-pazari-files}
+      S3_AVATARS_BUCKET: ${S3_AVATARS_BUCKET:-proje-pazari-avatars}
+      S3_DOCUMENTS_BUCKET: ${S3_DOCUMENTS_BUCKET:-proje-pazari-documents}
+      S3_BACKUPS_BUCKET: ${S3_BACKUPS_BUCKET:-proje-pazari-backups}
+      S3_VOLUME_SIZE_LIMIT_MB: ${S3_VOLUME_SIZE_LIMIT_MB:-1024}
     ports:
-      - "9002:9000"
-      - "9003:9001"
+      - "127.0.0.1:9002:8333"
     volumes:
-      - minio_data:/data
+      - object_storage_data:/data
+      - ./docker/seaweedfs/entrypoint.sh:/sw-entrypoint.sh:ro
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
       interval: 30s
       timeout: 20s
       retries: 3
+      start_period: 20s
     networks:
       - proje-pazari-network
     restart: always
 
-  minio-setup:
-    image: quay.io/minio/mc:latest
-    container_name: proje-pazari-minio-setup
+  storage-setup:
+    image: amazon/aws-cli:2.44.0
+    container_name: proje-pazari-storage-setup
     depends_on:
-      minio:
+      object-storage:
         condition: service_healthy
-    environment:
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ADMIN_USER: ${MINIO_ADMIN_USER:-minioadmin}
-      MINIO_ADMIN_PASSWORD: ${MINIO_ADMIN_PASSWORD:-minioadmin123}
-      MINIO_FILES_BUCKET: ${MINIO_FILES_BUCKET:-proje-pazari-files}
-      MINIO_AVATARS_BUCKET: ${MINIO_AVATARS_BUCKET:-proje-pazari-avatars}
-      MINIO_DOCUMENTS_BUCKET: ${MINIO_DOCUMENTS_BUCKET:-proje-pazari-documents}
-      MINIO_BACKUPS_BUCKET: ${MINIO_BACKUPS_BUCKET:-proje-pazari-backups}
-      MINIO_CREATE_BACKEND_USER: ${MINIO_CREATE_BACKEND_USER:-false}
-      MINIO_BACKEND_USER: ${MINIO_APP_ACCESS_KEY:-backend-app}
-      MINIO_BACKEND_PASSWORD: ${MINIO_APP_SECRET_KEY:-backend-app-secret-change-me}
+    environment: &s3-admin-client
+      S3_ENDPOINT: http://object-storage:8333
+      AWS_ACCESS_KEY_ID: ${S3_ADMIN_ACCESS_KEY:?S3_ADMIN_ACCESS_KEY is required}
+      AWS_SECRET_ACCESS_KEY: ${S3_ADMIN_SECRET_KEY:?S3_ADMIN_SECRET_KEY is required}
+      AWS_DEFAULT_REGION: us-east-1
+      S3_FILES_BUCKET: ${S3_FILES_BUCKET:-proje-pazari-files}
+      S3_AVATARS_BUCKET: ${S3_AVATARS_BUCKET:-proje-pazari-avatars}
+      S3_DOCUMENTS_BUCKET: ${S3_DOCUMENTS_BUCKET:-proje-pazari-documents}
+      S3_BACKUPS_BUCKET: ${S3_BACKUPS_BUCKET:-proje-pazari-backups}
     volumes:
-      - ./docker/minio/init.sh:/init.sh:ro
-    entrypoint: ["/bin/sh", "/init.sh"]
+      - ./docker/seaweedfs/setup.sh:/setup.sh:ro
+    entrypoint: ["/bin/bash", "/setup.sh"]
     networks:
       - proje-pazari-network
 
@@ -162,13 +169,14 @@ services:
       SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL: "false"
       JWT_SECRET: ${JWT_SECRET}
       STORAGE_PROVIDER: minio
-      MINIO_URL: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY:-minioadmin}
-      MINIO_SECRET_KEY: ${MINIO_APP_SECRET_KEY:-minioadmin123}
-      MINIO_BUCKET: ${MINIO_FILES_BUCKET:-proje-pazari-files}
-      MINIO_AVATARS_BUCKET: ${MINIO_AVATARS_BUCKET:-proje-pazari-avatars}
-      MINIO_DOCUMENTS_BUCKET: ${MINIO_DOCUMENTS_BUCKET:-proje-pazari-documents}
-      MINIO_BACKUPS_BUCKET: ${MINIO_BACKUPS_BUCKET:-proje-pazari-backups}
+      # The MINIO_* names are the application's S3 client settings (MinIO Java client).
+      MINIO_URL: http://object-storage:8333
+      MINIO_ACCESS_KEY: ${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY is required}
+      MINIO_SECRET_KEY: ${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY is required}
+      MINIO_BUCKET: ${S3_FILES_BUCKET:-proje-pazari-files}
+      MINIO_AVATARS_BUCKET: ${S3_AVATARS_BUCKET:-proje-pazari-avatars}
+      MINIO_DOCUMENTS_BUCKET: ${S3_DOCUMENTS_BUCKET:-proje-pazari-documents}
+      MINIO_BACKUPS_BUCKET: ${S3_BACKUPS_BUCKET:-proje-pazari-backups}
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -188,8 +196,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
+      object-storage:
         condition: service_healthy
+      storage-setup:
+        condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
       redis:
@@ -335,52 +345,40 @@ services:
       retries: 3
       start_period: 15s
 
-  minio-backup:
-    image: quay.io/minio/mc:latest
-    container_name: proje-pazari-minio-backup
+  storage-backup:
+    image: amazon/aws-cli:2.44.0
+    container_name: proje-pazari-storage-backup
     depends_on:
-      minio:
+      object-storage:
         condition: service_healthy
-    environment:
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ADMIN_USER: ${MINIO_ADMIN_USER:-minioadmin}
-      MINIO_ADMIN_PASSWORD: ${MINIO_ADMIN_PASSWORD:-minioadmin123}
-      MINIO_FILES_BUCKET: ${MINIO_FILES_BUCKET:-proje-pazari-files}
-      MINIO_AVATARS_BUCKET: ${MINIO_AVATARS_BUCKET:-proje-pazari-avatars}
-      MINIO_DOCUMENTS_BUCKET: ${MINIO_DOCUMENTS_BUCKET:-proje-pazari-documents}
+    environment: *s3-admin-client
     volumes:
       - ./backups:/backups
-      - ./scripts/backup-minio.sh:/backup.sh:ro
-    entrypoint: ["/bin/sh", "/backup.sh"]
+      - ./scripts/backup-object-storage.sh:/backup.sh:ro
+    entrypoint: ["/bin/bash", "/backup.sh"]
     networks:
       - proje-pazari-network
     profiles:
       - maintenance
 
-  minio-backup-scheduler:
-    image: quay.io/minio/mc:latest
-    container_name: proje-pazari-minio-backup-scheduler
+  storage-backup-scheduler:
+    image: amazon/aws-cli:2.44.0
+    container_name: proje-pazari-storage-backup-scheduler
     depends_on:
-      minio:
+      object-storage:
         condition: service_healthy
     environment:
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ADMIN_USER: ${MINIO_ADMIN_USER:-minioadmin}
-      MINIO_ADMIN_PASSWORD: ${MINIO_ADMIN_PASSWORD:-minioadmin123}
-      MINIO_FILES_BUCKET: ${MINIO_FILES_BUCKET:-proje-pazari-files}
-      MINIO_AVATARS_BUCKET: ${MINIO_AVATARS_BUCKET:-proje-pazari-avatars}
-      MINIO_DOCUMENTS_BUCKET: ${MINIO_DOCUMENTS_BUCKET:-proje-pazari-documents}
+      <<: *s3-admin-client
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
     volumes:
       - ./backups:/backups
-      - ./scripts/backup-minio.sh:/backup.sh:ro
-      - ./scripts/backup-minio-loop.sh:/backup-loop.sh:ro
+      - ./scripts/backup-object-storage.sh:/backup.sh:ro
+      - ./scripts/backup-object-storage-loop.sh:/backup-loop.sh:ro
     entrypoint: ["/bin/sh", "/backup-loop.sh"]
     networks:
       - proje-pazari-network
     profiles:
       - maintenance
-    restart: unless-stopped
 
   # pgAdmin for database management (optional)
   pgadmin:
@@ -413,7 +411,7 @@ volumes:
     driver: local
   pgadmin_data:
     driver: local
-  minio_data:
+  object_storage_data:
     driver: local
   elasticsearch_data:
     driver: local
