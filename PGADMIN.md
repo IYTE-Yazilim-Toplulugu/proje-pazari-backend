@@ -234,6 +234,7 @@ ORDER BY query_start;
 
 # Output: ./backups/postgres/proje_pazari_db_YYYYMMDD_HHMMSS.dump
 # Retention: last 7 days (configurable via RETAIN_DAYS)
+# Optional off-site copy hook: OFFSITE_COMMAND='rclone copy "$BACKUP_FILE" remote:.../' (see docs/BACKUP.md)
 ```
 
 Environment variable overrides:
