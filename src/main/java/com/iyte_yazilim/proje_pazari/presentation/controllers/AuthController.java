@@ -301,8 +301,9 @@ public class AuthController extends BaseController {
     @Operation(
             summary = "Refresh access token",
             description =
-                    "Issues a new access token using a valid refresh token. "
-                            + "Use this when the current access token has expired.")
+                    "Issues a new access token using a valid refresh token sent in the JSON body"
+                            + " ({\"refreshToken\": \"...\"}). Use this when the current access"
+                            + " token has expired.")
     @ApiResponses(
             value = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -313,13 +314,9 @@ public class AuthController extends BaseController {
                         description = "Invalid or expired refresh token")
             })
     public ResponseEntity<ApiResponse<RefreshTokenResult>> refreshToken(
-            @Parameter(
-                            description = "Refresh token obtained during login",
-                            required = true,
-                            example = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
-                    @RequestParam
-                    String refreshToken) {
-        return send(new RefreshTokenCommand(refreshToken));
+            // In the body, not the URL: query strings end up in access logs and browser history.
+            @Valid @RequestBody RefreshTokenCommand command) {
+        return send(command);
     }
 
     @PostMapping("/forgot-password")

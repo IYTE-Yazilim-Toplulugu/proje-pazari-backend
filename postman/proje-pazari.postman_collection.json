@@ -277,16 +277,20 @@
 							"type": "noauth"
 						},
 						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"refreshToken\": \"{{refresh_token}}\"\n}"
+						},
 						"url": {
-							"raw": "{{base_url}}/api/v1/auth/refresh?refreshToken={{refresh_token}}",
+							"raw": "{{base_url}}/api/v1/auth/refresh",
 							"host": ["{{base_url}}"],
-							"path": ["api", "v1", "auth", "refresh"],
-							"query": [
-								{
-									"key": "refreshToken",
-									"value": "{{refresh_token}}"
-								}
-							]
+							"path": ["api", "v1", "auth", "refresh"]
 						},
 						"description": "Refresh the access token using a valid refresh token. Automatically updates access_token variable."
 					}

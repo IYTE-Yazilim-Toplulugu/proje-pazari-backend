@@ -327,6 +327,15 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
     @DisplayName("POST /api/v1/auth/refresh")
     class RefreshTokenTests {
 
+        private org.springframework.test.web.servlet.RequestBuilder refreshRequest(String token)
+                throws Exception {
+            return post(BASE_URL + "/refresh")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                            objectMapper.writeValueAsString(
+                                    java.util.Map.of("refreshToken", token)));
+        }
+
         @Test
         @DisplayName("1. Valid refresh token returns 200 with new tokens")
         void refresh_validToken_returns200() throws Exception {
@@ -335,7 +344,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
             var user = userRepository.findByEmail(VALID_EMAIL).orElseThrow();
             String refreshToken = refreshTokenService.createRefreshToken(user.getId());
 
-            mockMvc.perform(post(BASE_URL + "/refresh").param("refreshToken", refreshToken))
+            mockMvc.perform(refreshRequest(refreshToken))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
                     .andExpect(jsonPath("$.data.refreshToken").isNotEmpty());
@@ -344,14 +353,24 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
         @Test
         @DisplayName("2. Invalid refresh token returns 400 BAD_REQUEST")
         void refresh_invalidToken_returns400() throws Exception {
-            mockMvc.perform(post(BASE_URL + "/refresh").param("refreshToken", "invalid-token"))
+            mockMvc.perform(refreshRequest("invalid-token")).andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("3. Missing refreshToken returns 400 BAD_REQUEST")
+        void refresh_missingToken_returns400() throws Exception {
+            mockMvc.perform(
+                            post(BASE_URL + "/refresh")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}"))
                     .andExpect(status().isBadRequest());
         }
 
         @Test
-        @DisplayName("3. Missing refreshToken param returns 400 BAD_REQUEST")
-        void refresh_missingParam_returns400() throws Exception {
-            mockMvc.perform(post(BASE_URL + "/refresh")).andExpect(status().isBadRequest());
+        @DisplayName("4. Refresh token in the query string is no longer accepted")
+        void refresh_tokenInQueryString_returns400() throws Exception {
+            mockMvc.perform(post(BASE_URL + "/refresh").param("refreshToken", "any-token"))
+                    .andExpect(status().isBadRequest());
         }
     }
 
