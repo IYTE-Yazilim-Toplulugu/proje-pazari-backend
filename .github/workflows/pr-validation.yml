@@ -40,6 +40,20 @@ jobs:
       - name: Check code formatting
         run: chmod +x gradlew && ./gradlew spotlessCheck
 
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      # Fails the PR when it adds a dependency with a known high-severity advisory.
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
   build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest
@@ -80,7 +94,7 @@ jobs:
   # even if GH_PAT is absent and auto-draft didn't trigger.
   ci-gate:
     name: CI Gate
-    needs: [format, build-and-test]
+    needs: [format, build-and-test, dependency-review]
     if: always() && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
 
@@ -89,10 +103,12 @@ jobs:
         env:
           FORMAT_RESULT: ${{ needs.format.result }}
           BUILD_RESULT: ${{ needs.build-and-test.result }}
+          DEPENDENCY_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          echo "format:         $FORMAT_RESULT"
-          echo "build-and-test: $BUILD_RESULT"
-          if [[ "$FORMAT_RESULT" != "success" || "$BUILD_RESULT" != "success" ]]; then
+          echo "format:            $FORMAT_RESULT"
+          echo "build-and-test:    $BUILD_RESULT"
+          echo "dependency-review: $DEPENDENCY_RESULT"
+          if [[ "$FORMAT_RESULT" != "success" || "$BUILD_RESULT" != "success" || "$DEPENDENCY_RESULT" != "success" ]]; then
             echo "❌ One or more CI checks did not pass — gate blocked"
             exit 1
           fi
