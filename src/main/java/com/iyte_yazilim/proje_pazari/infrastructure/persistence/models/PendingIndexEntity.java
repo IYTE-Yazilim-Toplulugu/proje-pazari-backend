@@ -28,8 +28,13 @@ public class PendingIndexEntity {
     @Column(length = 26)
     private String id;
 
-    @Column(name = "project_id", nullable = false, length = 26)
-    private String projectId;
+    @Column(name = "entity_id", nullable = false, length = 26)
+    private String entityId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entity_type", nullable = false, length = 10)
+    @Builder.Default
+    private PendingIndexType entityType = PendingIndexType.PROJECT;
 
     @Column(name = "attempt_count", nullable = false)
     @Builder.Default
@@ -51,7 +56,7 @@ public class PendingIndexEntity {
         createdAt = LocalDateTime.now();
     }
 
-    public static PendingIndexEntity of(String projectId) {
-        return PendingIndexEntity.builder().projectId(projectId).build();
+    public static PendingIndexEntity of(PendingIndexType type, String entityId) {
+        return PendingIndexEntity.builder().entityType(type).entityId(entityId).build();
     }
 }

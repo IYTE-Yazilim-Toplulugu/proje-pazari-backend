@@ -6,6 +6,6 @@ public enum PendingIndexStatus {
     PENDING,
     /** Successfully indexed; terminal. */
     DONE,
-    /** Permanently failed (project gone or max attempts exceeded); terminal, no longer retried. */
+    /** Permanently failed (entity gone or max attempts exceeded); terminal, no longer retried. */
     FAILED
 }
