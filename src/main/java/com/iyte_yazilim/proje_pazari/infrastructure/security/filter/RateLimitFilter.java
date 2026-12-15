@@ -40,7 +40,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String path = request.getRequestURI();
-        Policy policy = RateLimitConfig.matchPolicy(path);
+        Policy policy = RateLimitConfig.matchPolicy(request.getMethod(), path);
 
         if (policy != null) {
             String clientIp = clientIpResolver.resolveClientIp(request);

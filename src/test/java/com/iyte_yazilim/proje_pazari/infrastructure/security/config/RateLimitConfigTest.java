@@ -73,4 +73,36 @@ class RateLimitConfigTest {
             assertTrue(p.windowSeconds > 0, p + " windowSeconds must be positive");
         }
     }
+
+    @Test
+    @DisplayName("write actions are limited by method and path pattern")
+    void matchPolicy_writeActions() {
+        assertEquals(
+                Policy.APPLY,
+                RateLimitConfig.matchPolicy("POST", "/api/v1/projects/01ABC/applications"));
+        assertEquals(
+                Policy.MESSAGE,
+                RateLimitConfig.matchPolicy("POST", "/api/v1/applications/01ABC/messages"));
+        assertEquals(Policy.UPLOAD, RateLimitConfig.matchPolicy("POST", "/api/v1/files"));
+        assertEquals(
+                Policy.REPORT,
+                RateLimitConfig.matchPolicy("POST", "/api/v1/content/flags/PROJECT/01ABC"));
+        assertEquals(Policy.SEARCH, RateLimitConfig.matchPolicy("GET", "/api/v1/search/projects"));
+    }
+
+    @Test
+    @DisplayName("reads of the same resources are not limited")
+    void matchPolicy_readsAreNotLimited() {
+        assertNull(RateLimitConfig.matchPolicy("GET", "/api/v1/projects/01ABC/applications"));
+        assertNull(RateLimitConfig.matchPolicy("GET", "/api/v1/applications/01ABC/messages"));
+        assertNull(RateLimitConfig.matchPolicy("GET", "/api/v1/files/avatars/a.png"));
+        assertNull(RateLimitConfig.matchPolicy("GET", "/api/v1/projects/01ABC"));
+    }
+
+    @Test
+    @DisplayName("auth policies still apply to every method")
+    void matchPolicy_authPoliciesIgnoreMethod() {
+        assertEquals(Policy.LOGIN, RateLimitConfig.matchPolicy("POST", "/api/v1/auth/login"));
+        assertNull(RateLimitConfig.matchPolicy("POST", "/api/v1/auth/loginx"));
+    }
 }
