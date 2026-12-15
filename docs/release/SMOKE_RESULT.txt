@@ -1,20 +1,20 @@
 PASS  API health
 PASS  actuator/prometheus not public on the main port  (status 403)
-PASS  OpenAPI docs disabled in prod  (status 500)
+PASS  OpenAPI docs disabled in prod  (status 404)
 PASS  CORS rejects unknown origin
 PASS  refresh token in query string rejected  (status 400)
 PASS  registration blocked without consent
-PASS  registration with consent reaches the verify step  (http://localhost:3000/register/complete?email=smoke.a.mxoz87ku%40std.iyte.edu.tr)
+PASS  registration with consent reaches the verify step  (http://localhost:3000/register/complete?email=smoke.a.mxp08woq%40std.iyte.edu.tr)
 PASS  verification email delivered (SMTP via MAIL_*)
 PASS  login sets access token cookie
 PASS  refresh token cookie is httpOnly
 PASS  refresh token not readable from JavaScript
-PASS  project created from the UI  (http://localhost:3000/my-projects/01M9XC1QH8ZKKR2FZ50BF5VQSD)
+PASS  project created from the UI  (http://localhost:3000/my-projects/01M9XDP0VHZ5TWQE2EHTQ7P15M)
 PASS  new project appears in search
 PASS  refresh with token in body works  (status 200)
 PASS  personal data export  (status 200)
 PASS  avatar upload  (status 200)
-PASS  avatar link redirects to the public storage URL  (http://localhost:9002/proje-pazari-avatars/users/01M9XC1KZ6F)
+PASS  avatar link redirects to the public storage URL  (http://localhost:9002/proje-pazari-avatars/users/01M9XDNW9DS)
 PASS  avatar downloadable from the public URL  (status 200)
 PASS  public profile hides email
 PASS  project detail hides owner email
