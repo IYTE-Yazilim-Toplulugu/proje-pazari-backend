@@ -12,6 +12,9 @@ public interface FlaggedContentRepository extends JpaRepository<FlaggedContentEn
 
     Page<FlaggedContentEntity> findByStatus(String status, Pageable pageable);
 
+    boolean existsByContentTypeAndContentIdAndReportedByAndStatus(
+            String contentType, String contentId, String reportedBy, String status);
+
     @Query(
             "SELECT f FROM FlaggedContentEntity f WHERE "
                     + "(:status IS NULL OR f.status = :status) AND "

@@ -49,6 +49,13 @@ public class FlagContentHandler implements IRequestHandler<FlagContentCommand, A
         } catch (Exception ignored) {
         }
 
+        // One open report per user and item: repeated clicks must not flood the moderation queue.
+        if (!"SYSTEM".equals(reportedBy)
+                && flaggedContentRepository.existsByContentTypeAndContentIdAndReportedByAndStatus(
+                        validType, command.contentId(), reportedBy, "PENDING")) {
+            return ApiResponse.success(null, "Content flagged successfully");
+        }
+
         FlaggedContentEntity entity =
                 FlaggedContentEntity.builder()
                         .contentType(validType)
