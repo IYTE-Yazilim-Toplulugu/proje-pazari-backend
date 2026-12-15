@@ -18,7 +18,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -36,6 +35,12 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
     @MockitoBean private IFileStorageAdapter fileStorageAdapter;
 
+    // Non-avatar files require authentication, so every download runs as a verified user.
+    private String token() throws Exception {
+        return createVerifiedUserAndGetToken(
+                "path-normalization@std.iyte.edu.tr", "Password123!", "Path", "Tester");
+    }
+
     @Autowired private FileStorageService fileStorageService;
 
     @Nested
@@ -44,7 +49,6 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("1. Normal relative path with existing object redirects with 302")
-        @WithMockUser
         void normalPath_existingObject_returns302() throws Exception {
             String presignedUrl = "https://minio.example.com/bucket/profiles/test.jpg?signed=true";
             when(fileStorageAdapter.exists(eq("profiles/test.jpg"))).thenReturn(true);
@@ -54,26 +58,30 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
             when(fileStorageAdapter.resolveDownload(eq("profiles/test.jpg"), any(Integer.class)))
                     .thenReturn(new StorageDownloadResult.RedirectResult(presignedUrl));
 
-            mockMvc.perform(get(FILES_URL + "/profiles/test.jpg"))
+            mockMvc.perform(
+                            get(FILES_URL + "/profiles/test.jpg")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isFound())
                     .andExpect(header().string("Location", presignedUrl));
         }
 
         @Test
         @DisplayName("2. Normal relative path with missing object returns 404")
-        @WithMockUser
         void normalPath_missingObject_returns404() throws Exception {
             when(fileStorageAdapter.exists(eq("profiles/missing.jpg"))).thenReturn(false);
 
-            mockMvc.perform(get(FILES_URL + "/profiles/missing.jpg"))
+            mockMvc.perform(
+                            get(FILES_URL + "/profiles/missing.jpg")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isNotFound());
         }
 
         @Test
         @DisplayName("3. Directory traversal (..) returns 400 without hitting storage adapter")
-        @WithMockUser
         void traversalPath_returns400() throws Exception {
-            mockMvc.perform(get(FILES_URL + "/profiles/../../etc/passwd"))
+            mockMvc.perform(
+                            get(FILES_URL + "/profiles/../../etc/passwd")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isBadRequest());
 
             verifyNoInteractions(fileStorageAdapter);
@@ -81,9 +89,10 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("4. Double leading slash returns 400 without hitting storage adapter")
-        @WithMockUser
         void doubleLeadingSlash_returns400() throws Exception {
-            mockMvc.perform(get(FILES_URL + "/%2F%2Fprofiles/test.jpg"))
+            mockMvc.perform(
+                            get(FILES_URL + "/%2F%2Fprofiles/test.jpg")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isBadRequest());
 
             verifyNoInteractions(fileStorageAdapter);
@@ -91,9 +100,10 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("5. Encoded leading slash returns 400 without hitting storage adapter")
-        @WithMockUser
         void encodedLeadingSlash_returns400() throws Exception {
-            mockMvc.perform(get(FILES_URL + "/%2Fprofiles/test.jpg"))
+            mockMvc.perform(
+                            get(FILES_URL + "/%2Fprofiles/test.jpg")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isBadRequest());
 
             verifyNoInteractions(fileStorageAdapter);
@@ -101,7 +111,6 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("6. Nested relative path with existing object redirects with 302")
-        @WithMockUser
         void nestedPath_existingObject_returns302() throws Exception {
             String presignedUrl =
                     "https://minio.example.com/bucket/projects/p1/doc.pdf?signed=true";
@@ -109,7 +118,9 @@ class DownloadFilePathNormalizationIntegrationTest extends IntegrationTestBase {
             when(fileStorageAdapter.resolveDownload(eq("projects/p1/doc.pdf"), any(Integer.class)))
                     .thenReturn(new StorageDownloadResult.RedirectResult(presignedUrl));
 
-            mockMvc.perform(get(FILES_URL + "/projects/p1/doc.pdf"))
+            mockMvc.perform(
+                            get(FILES_URL + "/projects/p1/doc.pdf")
+                                    .header("Authorization", "Bearer " + token()))
                     .andExpect(status().isFound())
                     .andExpect(header().string("Location", presignedUrl));
         }
