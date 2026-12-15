@@ -62,8 +62,8 @@ JWT_EXPIRATION=86400000
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/proje_pazari_db
 SPRING_DATASOURCE_USERNAME=yazilim
 SPRING_DATASOURCE_PASSWORD=yazilim123
-EMAIL_USERNAME=your-email@gmail.com
-EMAIL_PASSWORD=your-app-password
+MAIL_USERNAME=your-email@gmail.com
+MAIL_PASSWORD=your-app-password
 
 # Monitoring — Grafana alerts (optional)
 GF_SMTP_ENABLED=true
