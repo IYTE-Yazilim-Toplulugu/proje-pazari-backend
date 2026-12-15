@@ -160,8 +160,8 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
 
         @Test
         @DisplayName("5. Missing request parameter returns 400 with MISSING_PARAMETER errorCode")
-        void refresh_missingParam_returns400() throws Exception {
-            mockMvc.perform(post("/api/v1/auth/refresh"))
+        void verifyEmail_missingToken_returns400() throws Exception {
+            mockMvc.perform(get("/api/v1/auth/verify-email"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(4))
                     .andExpect(jsonPath("$.errorCode").value("MISSING_PARAMETER"));
