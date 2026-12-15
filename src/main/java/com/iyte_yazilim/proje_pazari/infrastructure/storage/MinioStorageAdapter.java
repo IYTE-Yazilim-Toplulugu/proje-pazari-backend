@@ -45,6 +45,7 @@ import org.springframework.stereotype.Component;
 public class MinioStorageAdapter implements IFileStorageAdapter {
 
     private static final String DEFAULT_AVATARS_BUCKET = "proje-pazari-avatars";
+    private static final String PRESIGN_REGION = "us-east-1";
     private static final String DEFAULT_DOCUMENTS_BUCKET = "proje-pazari-documents";
     private static final String DEFAULT_BACKUPS_BUCKET = "proje-pazari-backups";
     private static final String METRIC_TOTAL_USABLE_BYTES =
@@ -55,6 +56,13 @@ public class MinioStorageAdapter implements IFileStorageAdapter {
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
     private final MinioClient minioClient;
+
+    /**
+     * Signs download URLs. Uses the public endpoint (minio.public-url) when configured, because a
+     * URL signed for the internal host (http://object-storage:8333) is unreachable from browsers.
+     */
+    private MinioClient presignClient;
+
     private final String bucketName;
     private final BusinessMetricsService metricsService;
     private final Set<String> configuredBuckets;
@@ -72,6 +80,7 @@ public class MinioStorageAdapter implements IFileStorageAdapter {
                     String documentsBucketName,
             @Value("${minio.backups-bucket:" + DEFAULT_BACKUPS_BUCKET + "}")
                     String backupsBucketName,
+            @Value("${minio.public-url:}") String publicUrl,
             BusinessMetricsService metricsService) {
         this(
                 MinioClient.builder().endpoint(url).credentials(accessKey, secretKey).build(),
@@ -82,6 +91,15 @@ public class MinioStorageAdapter implements IFileStorageAdapter {
                 metricsService,
                 true,
                 resolveMetricsEndpoint(url));
+        if (publicUrl != null && !publicUrl.isBlank()) {
+            // A fixed region keeps signing offline: the public host may not be reachable from here.
+            this.presignClient =
+                    MinioClient.builder()
+                            .endpoint(publicUrl)
+                            .credentials(accessKey, secretKey)
+                            .region(PRESIGN_REGION)
+                            .build();
+        }
     }
 
     public MinioStorageAdapter(String url, String accessKey, String secretKey, String bucketName) {
@@ -171,6 +189,7 @@ public class MinioStorageAdapter implements IFileStorageAdapter {
             boolean initializeBuckets,
             String metricsEndpoint) {
         this.minioClient = minioClient;
+        this.presignClient = minioClient;
         this.bucketName = bucketName;
         this.metricsService = metricsService;
         this.metricsEndpoint = metricsEndpoint;
@@ -268,7 +287,7 @@ public class MinioStorageAdapter implements IFileStorageAdapter {
         StorageLocation location = resolveLocation(path);
         try {
             String url =
-                    minioClient.getPresignedObjectUrl(
+                    presignClient.getPresignedObjectUrl(
                             GetPresignedObjectUrlArgs.builder()
                                     .method(Method.GET)
                                     .bucket(location.bucket())

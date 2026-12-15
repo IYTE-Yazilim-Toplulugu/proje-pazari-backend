@@ -177,6 +177,8 @@ services:
       MINIO_AVATARS_BUCKET: ${S3_AVATARS_BUCKET:-proje-pazari-avatars}
       MINIO_DOCUMENTS_BUCKET: ${S3_DOCUMENTS_BUCKET:-proje-pazari-documents}
       MINIO_BACKUPS_BUCKET: ${S3_BACKUPS_BUCKET:-proje-pazari-backups}
+      # Public URL browsers use for downloads (e.g. https://files.example.com via the reverse proxy).
+      MINIO_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       REDIS_HOST: redis
       REDIS_PORT: 6379

@@ -258,4 +258,49 @@ class MinioStorageAdapterIntegrationTest {
                 .send(request, java.net.http.HttpResponse.BodyHandlers.discarding())
                 .statusCode();
     }
+
+    private MinioStorageAdapter adapterWithPublicUrl(String publicUrl) {
+        return new MinioStorageAdapter(
+                s3Url(),
+                ACCESS_KEY,
+                SECRET_KEY,
+                BUCKET_NAME,
+                "proje-pazari-avatars",
+                "proje-pazari-documents",
+                "proje-pazari-backups",
+                publicUrl,
+                mock(BusinessMetricsService.class));
+    }
+
+    @Test
+    void presignedUrlsUseThePublicEndpointWhenConfigured() {
+        adapter.store(new FileUpload("a.txt", "text/plain", "a".getBytes(), 1), "public/a.txt");
+
+        String url =
+                adapterWithPublicUrl("https://files.example.com")
+                        .generatePresignedUrl("public/a.txt", 5);
+
+        assertTrue(url.startsWith("https://files.example.com/" + BUCKET_NAME + "/public/a.txt?"));
+    }
+
+    @Test
+    void presignedUrlSignedForThePublicHostIsAccepted() throws Exception {
+        byte[] content = "public bytes".getBytes();
+        adapter.store(
+                new FileUpload("p.txt", "text/plain", content, content.length), "public/p.txt");
+        // Same server, reached through a different host name, as a browser would via the proxy.
+        String publicUrl = s3Url().replace(s3Container.getHost(), "127.0.0.1");
+
+        String url = adapterWithPublicUrl(publicUrl).generatePresignedUrl("public/p.txt", 5);
+
+        assertTrue(url.startsWith(publicUrl));
+        var response =
+                java.net.http.HttpClient.newHttpClient()
+                        .send(
+                                java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+                                        .build(),
+                                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertEquals("public bytes", response.body());
+    }
 }
