@@ -88,14 +88,6 @@ public class EmailService {
 
     // ==================== EVENT-SPECIFIC EMAIL METHODS ====================
 
-    /** Send welcome email (async) */
-    @Async("emailTaskExecutor")
-    public CompletableFuture<Void> sendWelcomeEmail(String to, String username) {
-        Map<String, Object> variables =
-                Map.of("subject", "Welcome to Proje Pazarı!", "username", username);
-        return sendTemplateEmailAsync(to, "welcome", variables);
-    }
-
     /** Send verification email (async) */
     @Async("emailTaskExecutor")
     public CompletableFuture<Void> sendVerificationEmail(

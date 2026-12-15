@@ -38,6 +38,8 @@ services:
     restart: always
 
   minio:
+    # TODO(insan): MinIO no longer publishes pullable images on Docker Hub or Quay (checked 2026-12-15);
+    # choose a source (self-built image, private registry mirror or another S3-compatible store) and pin it.
     image: quay.io/minio/minio:latest
     container_name: proje-pazari-minio
     command: server /data --console-address ":9001"
@@ -83,7 +85,7 @@ services:
       - proje-pazari-network
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.0.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.2.2
     container_name: proje-pazari-elasticsearch
     environment:
       - discovery.type=single-node
@@ -108,7 +110,7 @@ services:
           memory: 2G
 
   logstash:
-    image: docker.elastic.co/logstash/logstash:9.0.0
+    image: docker.elastic.co/logstash/logstash:9.2.2
     container_name: proje-pazari-logstash
     volumes:
       - ./logstash/pipeline-config:/usr/share/logstash/pipeline:ro
@@ -125,7 +127,7 @@ services:
     restart: always
 
   kibana:
-    image: docker.elastic.co/kibana/kibana:9.0.0
+    image: docker.elastic.co/kibana/kibana:9.2.2
     container_name: proje-pazari-kibana
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
@@ -168,6 +170,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       FRONTEND_URL: ${FRONTEND_URL:-https://projepazari.site}
       FRONTEND_VERIFY_EMAIL_PATH: ${FRONTEND_VERIFY_EMAIL_PATH:-/verify-email}
       WEBSOCKET_ALLOWED_ORIGINS: ${WEBSOCKET_ALLOWED_ORIGINS:-${FRONTEND_URL:-https://projepazari.site}}
@@ -220,7 +226,7 @@ services:
       start_period: 30s
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
     container_name: proje-pazari-prometheus
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
@@ -254,7 +260,7 @@ services:
           memory: 1G
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.3.3
     container_name: proje-pazari-grafana
     ports:
       - "127.0.0.1:3030:3000"
@@ -301,7 +307,7 @@ services:
           memory: 512M
 
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.35.1
     container_name: proje-pazari-alertmanager
     volumes:
       - ./docker/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
@@ -372,7 +378,7 @@ services:
 
   # pgAdmin for database management (optional)
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9.20.0
     container_name: proje-pazari-pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@proje-pazari.com}

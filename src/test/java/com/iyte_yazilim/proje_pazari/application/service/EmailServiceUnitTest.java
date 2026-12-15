@@ -93,18 +93,6 @@ class EmailServiceUnitTest {
     }
 
     @Test
-    @DisplayName("Should use 'emails/welcome' template for welcome emails")
-    void sendWelcomeEmail_usesWelcomeTemplate() {
-        when(templateEngine.process(eq("emails/welcome"), any(Context.class)))
-                .thenReturn("<html>Welcome!</html>");
-
-        emailService.sendWelcomeEmail("user@test.com", "John");
-
-        verify(templateEngine).process(eq("emails/welcome"), any(Context.class));
-        verify(mailSender).send(mimeMessage);
-    }
-
-    @Test
     @DisplayName("Should use 'emails/verification' template for verification emails")
     void sendVerificationEmail_usesVerificationTemplate() {
         when(templateEngine.process(eq("emails/verification"), any(Context.class)))
