@@ -12,8 +12,10 @@ import com.iyte_yazilim.proje_pazari.application.commands.logout.LogoutRequest;
 import com.iyte_yazilim.proje_pazari.application.commands.registerUser.RegisterUserCommand;
 import com.iyte_yazilim.proje_pazari.application.commands.resendVerificationEmail.ResendVerificationEmailCommand;
 import com.iyte_yazilim.proje_pazari.application.services.VerificationTokenService;
+import com.iyte_yazilim.proje_pazari.domain.enums.ConsentType;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.EmailVerificationRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.RefreshTokenRepository;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserConsentRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.security.service.RefreshTokenService;
 import com.iyte_yazilim.proje_pazari.presentation.security.JwtUtil;
@@ -37,6 +39,8 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
 
     @Autowired private UserRepository userRepository;
 
+    @Autowired private UserConsentRepository userConsentRepository;
+
     @Autowired private EmailVerificationRepository emailVerificationRepository;
 
     @Autowired private RefreshTokenRepository refreshTokenRepository;
@@ -53,7 +57,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
 
     private ResultActions registerUser(
             String email, String password, String firstName, String lastName) throws Exception {
-        var command = new RegisterUserCommand(email, password, firstName, lastName);
+        var command = new RegisterUserCommand(email, password, firstName, lastName, true, true);
         return mockMvc.perform(
                 post(BASE_URL + "/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -134,6 +138,49 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
             assertThat(verification.get().getEmail()).isEqualTo(VALID_EMAIL);
             assertThat(verification.get().getToken()).isNotBlank();
             assertThat(verification.get().getVerifiedAt()).isNull();
+        }
+
+        @Test
+        @DisplayName("7. Missing KVKK consents returns 400 and creates no user")
+        void register_withoutConsents_returns400() throws Exception {
+            var command =
+                    new RegisterUserCommand(
+                            VALID_EMAIL,
+                            VALID_PASSWORD,
+                            VALID_FIRST_NAME,
+                            VALID_LAST_NAME,
+                            false,
+                            false);
+            mockMvc.perform(
+                            post(BASE_URL + "/register")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(objectMapper.writeValueAsString(command)))
+                    .andExpect(status().isBadRequest());
+
+            assertThat(userRepository.findByEmail(VALID_EMAIL)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("8. Registration persists both KVKK consent rows with document versions")
+        void register_createsBothConsentRows() throws Exception {
+            registerUser(VALID_EMAIL, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME)
+                    .andExpect(status().isCreated());
+
+            var user = userRepository.findByEmail(VALID_EMAIL).orElseThrow();
+            var consents = userConsentRepository.findByUser_IdOrderByAcceptedAtAsc(user.getId());
+
+            assertThat(consents).hasSize(2);
+            assertThat(consents)
+                    .extracting("consentType")
+                    .containsExactlyInAnyOrder(
+                            ConsentType.PRIVACY_NOTICE, ConsentType.TERMS_OF_USE);
+            assertThat(consents)
+                    .allSatisfy(
+                            c -> {
+                                assertThat(c.getDocumentVersion()).isEqualTo("2026-12-draft");
+                                assertThat(c.getAcceptedAt()).isNotNull();
+                                assertThat(c.getIpAddress()).isNull();
+                            });
         }
     }
 

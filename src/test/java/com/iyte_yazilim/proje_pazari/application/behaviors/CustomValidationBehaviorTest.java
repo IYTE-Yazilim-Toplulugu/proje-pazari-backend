@@ -167,11 +167,17 @@ class CustomValidationBehaviorTest {
         // Verifies that RegisterUserValidator is correctly discovered and invoked by the pipeline,
         // reproducing the deleted handler-level IYTE email test at the behavior level.
         CustomValidationBehavior<RegisterUserCommand, ApiResponse<RegisterUserResult>> behavior =
-                new CustomValidationBehavior<>(List.of(new RegisterUserValidator()));
+                new CustomValidationBehavior<>(
+                        List.of(
+                                (com.iyte_yazilim.proje_pazari.domain.validators.IValidator)
+                                        new RegisterUserValidator(
+                                                org.mockito.Mockito.mock(
+                                                        com.iyte_yazilim.proje_pazari.application
+                                                                .services.MessageService.class))));
         behavior.initValidatorCache();
 
         RegisterUserCommand command =
-                new RegisterUserCommand("user@gmail.com", "Password1!", "John", "Doe");
+                new RegisterUserCommand("user@gmail.com", "Password1!", "John", "Doe", true, true);
         RequestHandlerDelegate<ApiResponse<RegisterUserResult>> next =
                 () -> {
                     throw new AssertionError("Handler must not be called when validation fails");

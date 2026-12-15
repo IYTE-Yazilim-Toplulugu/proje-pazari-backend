@@ -95,6 +95,7 @@ class FlywaySchemaMigrationIntegrationTest {
                         "refresh_tokens",
                         "scheduled_emails",
                         "system_config",
+                        "user_consents",
                         "user_roles",
                         "users");
     }

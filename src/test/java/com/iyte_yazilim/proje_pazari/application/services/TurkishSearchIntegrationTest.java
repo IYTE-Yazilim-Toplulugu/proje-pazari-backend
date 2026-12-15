@@ -224,7 +224,6 @@ class TurkishSearchIntegrationTest {
         user.setFirstName("Çağrı");
         user.setLastName("Öztürk");
         user.setFullName("Çağrı Öztürk"); // Contains 'Ç', 'ğ', 'Ö', 'ü'
-        user.setEmail("cagri@test.com");
         user.setJoinedAt(LocalDateTime.now());
 
         elasticsearchOperations.save(user);
@@ -250,7 +249,6 @@ class TurkishSearchIntegrationTest {
         user.setFirstName("Test");
         user.setLastName("User");
         user.setFullName("Test User");
-        user.setEmail("test@test.com");
         user.setDescription("Yazılım geliştirici"); // Contains 'ı', 'ş'
         user.setJoinedAt(LocalDateTime.now());
 

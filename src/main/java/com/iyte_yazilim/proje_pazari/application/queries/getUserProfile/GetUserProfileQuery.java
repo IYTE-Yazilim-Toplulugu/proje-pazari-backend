@@ -10,5 +10,16 @@ public record GetUserProfileQuery(
         @Schema(
                         description = "User ID to retrieve profile for",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                String userId)
-        implements IRequest<ApiResponse<UserProfileDTO>> {}
+                String userId,
+        @Schema(
+                        description =
+                                "Authenticated requester's user ID (null for anonymous requests);"
+                                        + " the email is returned only when it matches userId")
+                String requesterUserId)
+        implements IRequest<ApiResponse<UserProfileDTO>> {
+
+    /** Public/anonymous lookup: no requester, so the profile email stays hidden. */
+    public GetUserProfileQuery(String userId) {
+        this(userId, null);
+    }
+}

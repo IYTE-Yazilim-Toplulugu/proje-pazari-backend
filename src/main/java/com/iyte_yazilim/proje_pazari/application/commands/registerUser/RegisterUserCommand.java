@@ -59,7 +59,9 @@ import jakarta.validation.constraints.Size;
  *                 "student@std.iyte.edu.tr",
  *                 "SecurePassword123!",
  *                 "John",
- *                 "Doe");
+ *                 "Doe",
+ *                 true,
+ *                 true);
  * ApiResponse<RegisterUserResult> response = handler.handle(command);
  * }</pre>
  *
@@ -67,6 +69,8 @@ import jakarta.validation.constraints.Size;
  * @param password user's password (required, min 8 chars)
  * @param firstName user's first name (required, 2-50 chars)
  * @param lastName user's last name (required, 2-50 chars)
+ * @param acceptPrivacyNotice whether the user accepted the privacy notice (KVKK, must be true)
+ * @param acceptTermsOfUse whether the user accepted the terms of use (must be true)
  * @author IYTE Yazılım Topluluğu
  * @version 1.0
  * @since 2024-01-01
@@ -90,5 +94,13 @@ public record RegisterUserCommand(
         @Schema(description = "Last name", example = "Doe")
                 @NotBlank(message = "Last name is required")
                 @Size(min = 2, max = 50, message = "Last name must be between 2 and 50 characters")
-                String lastName)
+                String lastName,
+        @Schema(
+                        description = "Whether the user accepted the privacy notice (required)",
+                        example = "true")
+                Boolean acceptPrivacyNotice,
+        @Schema(
+                        description = "Whether the user accepted the terms of use (required)",
+                        example = "true")
+                Boolean acceptTermsOfUse)
         implements ICommand<ApiResponse<RegisterUserResult>> {}

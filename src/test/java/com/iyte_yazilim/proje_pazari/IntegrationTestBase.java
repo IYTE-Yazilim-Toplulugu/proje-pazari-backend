@@ -14,6 +14,7 @@ import com.iyte_yazilim.proje_pazari.infrastructure.persistence.EmailVerificatio
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.ProjectApplicationRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.ProjectRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.RefreshTokenRepository;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserConsentRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserRepository;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,8 +83,11 @@ public abstract class IntegrationTestBase {
 
     @Autowired protected UserRepository userRepository;
 
+    @Autowired private UserConsentRepository userConsentRepository;
+
     @BeforeEach
     void setUp() {
+        userConsentRepository.deleteAll();
         refreshTokenRepository.deleteAll();
         emailVerificationRepository.deleteAll();
         applicationMessageRepository.deleteAll();
@@ -96,7 +100,7 @@ public abstract class IntegrationTestBase {
 
     protected void registerAndVerifyUser(
             String email, String password, String firstName, String lastName) throws Exception {
-        var command = new RegisterUserCommand(email, password, firstName, lastName);
+        var command = new RegisterUserCommand(email, password, firstName, lastName, true, true);
         mockMvc.perform(
                         post("/api/v1/auth/register")
                                 .contentType(MediaType.APPLICATION_JSON)

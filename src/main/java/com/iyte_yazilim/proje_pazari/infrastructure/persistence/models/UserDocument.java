@@ -33,9 +33,6 @@ public class UserDocument {
     @Field(type = FieldType.Text, analyzer = "turkish_search")
     private String fullName;
 
-    @Field(type = FieldType.Keyword)
-    private String email;
-
     @Field(type = FieldType.Text, analyzer = "turkish_search")
     private String description;
 

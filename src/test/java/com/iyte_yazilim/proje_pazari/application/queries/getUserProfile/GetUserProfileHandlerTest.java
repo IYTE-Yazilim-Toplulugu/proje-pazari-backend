@@ -58,7 +58,8 @@ class GetUserProfileHandlerTest {
     void shouldReturnUserProfile_whenUserExists() {
         // Given
         String userId = "user-123";
-        GetUserProfileQuery query = new GetUserProfileQuery(userId);
+        // Self lookup (requester == profile owner): the email is included.
+        GetUserProfileQuery query = new GetUserProfileQuery(userId, userId);
 
         UserEntity user = new UserEntity();
         user.setId(userId);
@@ -143,5 +144,54 @@ class GetUserProfileHandlerTest {
         assertNotNull(response.getData());
         assertEquals(0, response.getData().projectsCreated());
         assertTrue(response.getData().projects().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should not return email when another user requests the profile")
+    void shouldHideEmail_whenRequesterIsOtherUser() {
+        String userId = "user-789";
+        GetUserProfileQuery query = new GetUserProfileQuery(userId, "someone-else");
+
+        UserEntity user = new UserEntity();
+        user.setId(userId);
+        user.setEmail("hidden@std.iyte.edu.tr");
+        user.setFirstName("Jane");
+        user.setLastName("Smith");
+        user.setCreatedAt(LocalDateTime.of(2024, 3, 1, 0, 0));
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.countProjectsByUserId(userId)).thenReturn(0);
+        when(userRepository.countApplicationsByUserId(userId)).thenReturn(0);
+        when(projectRepository.findByOwnerId(userId)).thenReturn(Collections.emptyList());
+
+        ApiResponse<UserProfileDTO> response = handler.handle(query);
+
+        assertNotNull(response.getData());
+        assertNull(response.getData().email());
+        assertEquals("Jane", response.getData().firstName());
+    }
+
+    @Test
+    @DisplayName("Should not return email for anonymous lookup")
+    void shouldHideEmail_whenAnonymous() {
+        String userId = "user-101";
+        GetUserProfileQuery query = new GetUserProfileQuery(userId);
+
+        UserEntity user = new UserEntity();
+        user.setId(userId);
+        user.setEmail("hidden@std.iyte.edu.tr");
+        user.setFirstName("Jane");
+        user.setLastName("Smith");
+        user.setCreatedAt(LocalDateTime.of(2024, 3, 1, 0, 0));
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.countProjectsByUserId(userId)).thenReturn(0);
+        when(userRepository.countApplicationsByUserId(userId)).thenReturn(0);
+        when(projectRepository.findByOwnerId(userId)).thenReturn(Collections.emptyList());
+
+        ApiResponse<UserProfileDTO> response = handler.handle(query);
+
+        assertNotNull(response.getData());
+        assertNull(response.getData().email());
     }
 }

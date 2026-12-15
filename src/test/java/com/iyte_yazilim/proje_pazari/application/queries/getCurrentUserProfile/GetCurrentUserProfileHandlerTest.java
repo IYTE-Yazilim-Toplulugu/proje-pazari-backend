@@ -71,6 +71,8 @@ class GetCurrentUserProfileHandlerTest {
                 ArgumentCaptor.forClass(GetUserProfileQuery.class);
         verify(getUserProfileHandler).handle(captor.capture());
         assertEquals(authenticatedUserId, captor.getValue().userId());
+        // Requester is the owner themself, so the profile email stays visible.
+        assertEquals(authenticatedUserId, captor.getValue().requesterUserId());
     }
 
     @Test

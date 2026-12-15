@@ -53,12 +53,14 @@ class UserJourneyE2ETest {
     @Order(1)
     @DisplayName("E2E: User registers successfully")
     void step1_register() throws Exception {
-        Map<String, String> request =
+        Map<String, Object> request =
                 Map.of(
                         "email", "e2e-journey@std.iyte.edu.tr",
                         "password", "SecureE2EPassword123!",
                         "firstName", "E2E",
-                        "lastName", "Tester");
+                        "lastName", "Tester",
+                        "acceptPrivacyNotice", true,
+                        "acceptTermsOfUse", true);
 
         mockMvc.perform(
                         post("/api/v1/auth/register")
@@ -83,7 +85,7 @@ class UserJourneyE2ETest {
         verification.setVerifiedAt(LocalDateTime.now());
         emailVerificationRepository.save(verification);
 
-        Map<String, String> request =
+        Map<String, Object> request =
                 Map.of(
                         "email", "e2e-journey@std.iyte.edu.tr",
                         "password", "SecureE2EPassword123!");
@@ -191,12 +193,14 @@ class UserJourneyE2ETest {
     @Order(8)
     @DisplayName("E2E: Second user registers and logs in as applicant")
     void step8_registerAndLoginApplicant() throws Exception {
-        Map<String, String> registerRequest =
+        Map<String, Object> registerRequest =
                 Map.of(
                         "email", "e2e-applicant@std.iyte.edu.tr",
                         "password", "ApplicantPass123!",
                         "firstName", "Applicant",
-                        "lastName", "User");
+                        "lastName", "User",
+                        "acceptPrivacyNotice", true,
+                        "acceptTermsOfUse", true);
 
         mockMvc.perform(
                         post("/api/v1/auth/register")

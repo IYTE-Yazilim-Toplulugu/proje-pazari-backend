@@ -17,7 +17,8 @@ public class GetCurrentUserProfileHandler
 
     @Override
     public ApiResponse<UserProfileDTO> handle(GetCurrentUserProfileQuery query) {
-        // Reuse GetUserProfileHandler
-        return getUserProfileHandler.handle(new GetUserProfileQuery(query.authenticatedUserId()));
+        // Reuse GetUserProfileHandler; requester == profile owner, so the email is included.
+        return getUserProfileHandler.handle(
+                new GetUserProfileQuery(query.authenticatedUserId(), query.authenticatedUserId()));
     }
 }

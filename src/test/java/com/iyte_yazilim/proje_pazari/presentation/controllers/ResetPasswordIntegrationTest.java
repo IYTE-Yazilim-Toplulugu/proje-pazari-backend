@@ -269,12 +269,20 @@ class ResetPasswordIntegrationTest {
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private void registerAndVerifyUser(String email) throws Exception {
-        Map<String, String> registerRequest =
+        Map<String, Object> registerRequest =
                 Map.of(
-                        "email", email,
-                        "password", "SecurePassword123!",
-                        "firstName", "Test",
-                        "lastName", "User");
+                        "email",
+                        email,
+                        "password",
+                        "SecurePassword123!",
+                        "firstName",
+                        "Test",
+                        "lastName",
+                        "User",
+                        "acceptPrivacyNotice",
+                        true,
+                        "acceptTermsOfUse",
+                        true);
 
         mockMvc.perform(
                         post("/api/v1/auth/register")

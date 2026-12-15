@@ -46,9 +46,6 @@ public class ProjectDocument {
     @Field(type = FieldType.Text)
     private String ownerName;
 
-    @Field(type = FieldType.Keyword)
-    private String ownerEmail;
-
     @Field(type = FieldType.Integer)
     private Integer maxTeamSize;
 
