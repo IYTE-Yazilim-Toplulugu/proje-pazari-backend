@@ -225,7 +225,6 @@ jacocoTestCoverageVerification {
                 '*.queries.suggestProjects.*',
                 '*.application.exceptions.*',
                 // Covered by PR #95 (issue #67) or out of scope for this branch
-                '*.application.services.ElasticsearchSyncService',
                 '*.application.services.ProjectSearchService',
                 '*.infrastructure.security.service.GoogleAuthenticatorTwoFactorService',
                 // Validators/handlers with low coverage
@@ -297,7 +296,6 @@ jacocoTestCoverageVerification {
                 '*.queries.suggestProjects.*',
                 '*.application.exceptions.*',
                 // Covered by PR #95 (issue #67) or out of scope for this branch
-                '*.application.services.ElasticsearchSyncService',
                 '*.application.services.ProjectSearchService',
                 '*.infrastructure.security.service.GoogleAuthenticatorTwoFactorService',
                 '*.commands.submitApplication.SubmitApplicationValidator',

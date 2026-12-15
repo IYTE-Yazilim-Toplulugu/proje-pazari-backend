@@ -19,6 +19,10 @@ public interface ProjectRepository extends JpaRepository<ProjectEntity, String> 
     @Query("SELECT p FROM ProjectEntity p WHERE p.id = :id")
     Optional<ProjectEntity> findByIdWithLock(@Param("id") String id);
 
+    // requiredSkills is intentionally not JOIN FETCHed here: applications and requiredSkills are
+    // both List bags, and fetching both in one query throws MultipleBagFetchException. Callers
+    // must run within a transaction so requiredSkills can load lazily (see
+    // ElasticsearchSyncService.indexProject).
     @Query(
             "SELECT p FROM ProjectEntity p "
                     + "LEFT JOIN FETCH p.owner "

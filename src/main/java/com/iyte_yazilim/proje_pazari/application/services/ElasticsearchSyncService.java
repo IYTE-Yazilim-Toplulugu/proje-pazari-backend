@@ -11,9 +11,6 @@ import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.ProjectEn
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserDocument;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.utils.NameUtils;
-import java.util.List;
-import java.util.stream.Collectors;
-import lombok.AllArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,9 +18,11 @@ import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@AllArgsConstructor
 @ConditionalOnProperty(
         name = "spring.data.elasticsearch.enabled",
         havingValue = "true",
@@ -36,7 +35,39 @@ public class ElasticsearchSyncService {
     private final UserSearchRepository userSearchRepository;
     private final ProjectDocumentMapper mapper;
     private final ElasticsearchOperations elasticsearchOperations;
+    private final TransactionTemplate transactionTemplate;
 
+    public ElasticsearchSyncService(
+            ProjectRepository projectRepository,
+            ProjectSearchRepository projectSearchRepository,
+            UserRepository userRepository,
+            UserSearchRepository userSearchRepository,
+            ProjectDocumentMapper mapper,
+            ElasticsearchOperations elasticsearchOperations,
+            PlatformTransactionManager transactionManager) {
+        this.projectRepository = projectRepository;
+        this.projectSearchRepository = projectSearchRepository;
+        this.userRepository = userRepository;
+        this.userSearchRepository = userSearchRepository;
+        this.mapper = mapper;
+        this.elasticsearchOperations = elasticsearchOperations;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setReadOnly(true);
+    }
+
+    /**
+     * Indexes a project, mapping the entity to a document inside a read-only transaction.
+     *
+     * <p>The mapper touches lazy collections ({@code requiredSkills}, and {@code applications} when
+     * not fetched), so this must run with an open session; previously the mapping happened on a
+     * detached entity and new projects failed with LazyInitializationException. All callers ({@code
+     * ElasticsearchEventListener}, {@code PendingIndexRetryService}) go through the Spring proxy,
+     * so the transaction applies. {@code requiredSkills} is deliberately not JOIN FETCHed in {@code
+     * findByIdForIndexing}: {@code applications} and {@code requiredSkills} are both List bags, and
+     * fetching both would throw MultipleBagFetchException — the collection loads lazily here
+     * instead.
+     */
+    @Transactional(readOnly = true)
     public void indexProject(String projectId) {
         ProjectEntity project =
                 projectRepository
@@ -47,6 +78,7 @@ public class ElasticsearchSyncService {
         projectSearchRepository.save(document);
     }
 
+    @Transactional(readOnly = true)
     public void indexUser(String userId) {
         UserEntity user =
                 userRepository
@@ -73,18 +105,22 @@ public class ElasticsearchSyncService {
         projectSearchRepository.deleteAll();
 
         int batchSize = 100;
-        Page<ProjectEntity> page;
+        Page<ProjectDocument> page;
         int pageNumber = 0;
 
         do {
-            page = projectRepository.findAll(PageRequest.of(pageNumber, batchSize));
-
-            List<ProjectDocument> documents =
-                    page.getContent().stream().map(mapper::toDocument).collect(Collectors.toList());
-
-            projectSearchRepository.saveAll(documents);
+            int currentPage = pageNumber;
+            // Map inside a read-only transaction: the mapper touches lazy collections.
+            // indexProject()
+            // is not reused because a self-call would bypass its @Transactional proxy.
+            page =
+                    transactionTemplate.execute(
+                            status ->
+                                    projectRepository
+                                            .findAll(PageRequest.of(currentPage, batchSize))
+                                            .map(mapper::toDocument));
+            projectSearchRepository.saveAll(page.getContent());
             pageNumber++;
-
         } while (page.hasNext());
     }
 
@@ -93,20 +129,20 @@ public class ElasticsearchSyncService {
         userSearchRepository.deleteAll();
 
         int batchSize = 100;
-        Page<UserEntity> page;
+        Page<UserDocument> page;
         int pageNumber = 0;
 
         do {
-            page = userRepository.findAll(PageRequest.of(pageNumber, batchSize));
-
-            List<UserDocument> documents =
-                    page.getContent().stream()
-                            .map(this::toUserDocument)
-                            .collect(Collectors.toList());
-
-            userSearchRepository.saveAll(documents);
+            int currentPage = pageNumber;
+            // Same per-page transaction as reindexAllProjects().
+            page =
+                    transactionTemplate.execute(
+                            status ->
+                                    userRepository
+                                            .findAll(PageRequest.of(currentPage, batchSize))
+                                            .map(this::toUserDocument));
+            userSearchRepository.saveAll(page.getContent());
             pageNumber++;
-
         } while (page.hasNext());
     }
 
