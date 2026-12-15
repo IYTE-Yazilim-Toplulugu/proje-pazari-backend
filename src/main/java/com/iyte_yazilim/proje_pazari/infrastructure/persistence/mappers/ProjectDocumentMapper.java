@@ -17,9 +17,6 @@ public interface ProjectDocumentMapper {
             expression =
                     "java(entity.getOwner() != null ? com.iyte_yazilim.proje_pazari.infrastructure.utils.NameUtils.buildFullName(entity.getOwner().getFirstName(), entity.getOwner().getLastName()) : null)")
     @Mapping(
-            target = "ownerEmail",
-            expression = "java(entity.getOwner() != null ? entity.getOwner().getEmail() : null)")
-    @Mapping(
             target = "applicationCount",
             expression =
                     "java(entity.getApplications() != null ? entity.getApplications().size() : 0)")

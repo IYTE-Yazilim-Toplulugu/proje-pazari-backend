@@ -7,6 +7,4 @@ import org.springframework.data.elasticsearch.repository.ElasticsearchRepository
 public interface UserSearchRepository extends ElasticsearchRepository<UserDocument, String> {
 
     List<UserDocument> findByFullNameContaining(String name);
-
-    List<UserDocument> findByEmail(String email);
 }

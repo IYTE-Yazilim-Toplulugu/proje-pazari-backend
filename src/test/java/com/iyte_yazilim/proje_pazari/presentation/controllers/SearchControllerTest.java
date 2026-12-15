@@ -113,7 +113,6 @@ class SearchControllerTest {
                         .status("OPEN")
                         .ownerId("owner-1")
                         .ownerName("Jane Smith")
-                        .ownerEmail("jane@example.com")
                         .requiredSkills(List.of("python", "ml", "data"))
                         .createdAt(LocalDateTime.now())
                         .updatedAt(LocalDateTime.now())
@@ -129,7 +128,6 @@ class SearchControllerTest {
                         .status("COMPLETED")
                         .ownerId("owner-2")
                         .ownerName("John Smith")
-                        .ownerEmail("john@example.com")
                         .requiredSkills(List.of("react", "javascript"))
                         .createdAt(LocalDateTime.now().minusDays(10))
                         .updatedAt(LocalDateTime.now().minusDays(5))
@@ -622,7 +620,6 @@ class SearchControllerTest {
                 document.getId(),
                 document.getOwnerId(),
                 document.getOwnerName(),
-                document.getOwnerEmail(),
                 document.getTitle(),
                 document.getDescription(),
                 document.getSummary(),

@@ -160,7 +160,9 @@ public class AuthController extends BaseController {
                             "email": "student@std.iyte.edu.tr",
                             "password": "SecurePass123!",
                             "firstName": "John",
-                            "lastName": "Doe"
+                            "lastName": "Doe",
+                            "acceptPrivacyNotice": true,
+                            "acceptTermsOfUse": true
                         }
                         """)))
     public ResponseEntity<ApiResponse<RegisterUserResult>> register(

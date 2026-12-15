@@ -6,16 +6,21 @@ import com.iyte_yazilim.proje_pazari.application.mappers.RegisterUserMapper;
 import com.iyte_yazilim.proje_pazari.application.services.MessageService;
 import com.iyte_yazilim.proje_pazari.application.services.VerificationTokenService;
 import com.iyte_yazilim.proje_pazari.domain.entities.User;
+import com.iyte_yazilim.proje_pazari.domain.enums.ConsentType;
 import com.iyte_yazilim.proje_pazari.domain.events.UserRegisteredEvent;
 import com.iyte_yazilim.proje_pazari.domain.models.IyteEmail;
 import com.iyte_yazilim.proje_pazari.domain.models.results.RegisterUserResult;
 import com.iyte_yazilim.proje_pazari.infrastructure.metrics.BusinessMetricsService;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.EmailVerificationRepository;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserConsentRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.mappers.UserMapper;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.EmailVerificationEntity;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserConsentEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserEntity;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -30,6 +35,14 @@ public class RegisterUserHandler
 
     private final UserRepository userRepository;
     private final EmailVerificationRepository emailVerificationRepository;
+    private final UserConsentRepository userConsentRepository;
+
+    @Value("${app.legal.privacy-version:2026-12-draft}")
+    private String privacyNoticeVersion;
+
+    @Value("${app.legal.terms-version:2026-12-draft}")
+    private String termsOfUseVersion;
+
     private final RegisterUserMapper registerUserMapper;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -79,6 +92,11 @@ public class RegisterUserHandler
         // --- 6. Persistence ---
         UserEntity savedUser = userRepository.save(persistenceUser);
 
+        // --- 6b. Persist KVKK consents (both already validated as accepted) ---
+        LocalDateTime acceptedAt = LocalDateTime.now();
+        saveConsent(savedUser, ConsentType.PRIVACY_NOTICE, privacyNoticeVersion, acceptedAt);
+        saveConsent(savedUser, ConsentType.TERMS_OF_USE, termsOfUseVersion, acceptedAt);
+
         // --- 7. Create email verification record ---
         String verificationToken = verificationTokenService.generateToken();
         EmailVerificationEntity emailVerification = new EmailVerificationEntity();
@@ -106,5 +124,19 @@ public class RegisterUserHandler
         metricsService.incrementUserRegistrationSuccess();
         return ApiResponse.registeredNeedsVerification(
                 result, messageService.getMessage("user.registered.success"));
+    }
+
+    private void saveConsent(
+            UserEntity user,
+            ConsentType consentType,
+            String documentVersion,
+            LocalDateTime acceptedAt) {
+        UserConsentEntity consent = new UserConsentEntity();
+        consent.setUser(user);
+        consent.setConsentType(consentType);
+        consent.setDocumentVersion(documentVersion);
+        consent.setAcceptedAt(acceptedAt);
+        // ip_address stays null: the registration command carries no request context.
+        userConsentRepository.save(consent);
     }
 }

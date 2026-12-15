@@ -28,7 +28,8 @@ class RegisterUserHandlerTransactionTest {
     void shouldRollbackTransaction_whenExceptionThrown() {
         // Given - try to register with duplicate email
         String email = "duplicate-test-" + UUID.randomUUID() + "@std.iyte.edu.tr";
-        RegisterUserCommand command = new RegisterUserCommand(email, "password123", "Test", "User");
+        RegisterUserCommand command =
+                new RegisterUserCommand(email, "password123", "Test", "User", true, true);
 
         // First registration should succeed
         ApiResponse<RegisterUserResult> firstResponse = handler.handle(command);
@@ -36,7 +37,7 @@ class RegisterUserHandlerTransactionTest {
 
         // When - try to register with same email (should fail due to unique constraint)
         RegisterUserCommand duplicateCommand =
-                new RegisterUserCommand(email, "password456", "Another", "User");
+                new RegisterUserCommand(email, "password456", "Another", "User", true, true);
 
         // Then - should return error response for duplicate email
         ApiResponse<RegisterUserResult> response = handler.handle(duplicateCommand);
@@ -51,7 +52,8 @@ class RegisterUserHandlerTransactionTest {
     void shouldCommitTransaction_whenSuccessful() {
         // Given
         String email = "test-success-" + UUID.randomUUID() + "@std.iyte.edu.tr";
-        RegisterUserCommand command = new RegisterUserCommand(email, "password123", "Test", "User");
+        RegisterUserCommand command =
+                new RegisterUserCommand(email, "password123", "Test", "User", true, true);
 
         // When
         ApiResponse<RegisterUserResult> response = handler.handle(command);

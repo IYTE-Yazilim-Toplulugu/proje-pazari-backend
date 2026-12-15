@@ -82,8 +82,15 @@ public class UserController extends BaseController {
                             required = true,
                             example = "01HQXV5KXBW9FYMN8CJZSP2R4G")
                     @PathVariable
-                    String userId) {
-        return send(new GetUserProfileQuery(userId));
+                    String userId,
+            Authentication auth) {
+        // Anonymous callers carry a String principal, so only a real UserPrincipal counts as
+        // the requester; the email is returned only when the requester is the profile owner.
+        String requesterUserId =
+                auth != null && auth.getPrincipal() instanceof UserPrincipal principal
+                        ? principal.getUserId()
+                        : null;
+        return send(new GetUserProfileQuery(userId, requesterUserId));
     }
 
     @GetMapping("/me")
@@ -103,7 +110,7 @@ public class UserController extends BaseController {
             })
     public ResponseEntity<ApiResponse<UserProfileDTO>> getCurrentUserProfile(
             @AuthenticationPrincipal UserPrincipal principal) {
-        return send(new GetUserProfileQuery(principal.getUserId()));
+        return send(new GetUserProfileQuery(principal.getUserId(), principal.getUserId()));
     }
 
     @PreAuthorize("isAuthenticated()")

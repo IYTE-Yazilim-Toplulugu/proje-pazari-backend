@@ -84,7 +84,9 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
                                                             VALID_EMAIL,
                                                             VALID_PASSWORD,
                                                             VALID_FIRST_NAME,
-                                                            VALID_LAST_NAME))))
+                                                            VALID_LAST_NAME,
+                                                            true,
+                                                            true))))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.code").value(11))
                     .andExpect(jsonPath("$.data").exists())
@@ -122,7 +124,9 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
                                                             "not-an-email",
                                                             VALID_PASSWORD,
                                                             VALID_FIRST_NAME,
-                                                            VALID_LAST_NAME))))
+                                                            VALID_LAST_NAME,
+                                                            true,
+                                                            true))))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(9));
         }
@@ -139,7 +143,9 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
                                                             VALID_EMAIL,
                                                             "weak",
                                                             VALID_FIRST_NAME,
-                                                            VALID_LAST_NAME))))
+                                                            VALID_LAST_NAME,
+                                                            true,
+                                                            true))))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(9));
         }
@@ -294,7 +300,12 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
         void register_duplicateEmail_returnsBadRequest() throws Exception {
             var command =
                     new RegisterUserCommand(
-                            VALID_EMAIL, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME);
+                            VALID_EMAIL,
+                            VALID_PASSWORD,
+                            VALID_FIRST_NAME,
+                            VALID_LAST_NAME,
+                            true,
+                            true);
             String body = objectMapper.writeValueAsString(command);
 
             // First registration succeeds
@@ -325,7 +336,12 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
         void login_unverifiedEmail_returns403() throws Exception {
             var registerCmd =
                     new RegisterUserCommand(
-                            VALID_EMAIL, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME);
+                            VALID_EMAIL,
+                            VALID_PASSWORD,
+                            VALID_FIRST_NAME,
+                            VALID_LAST_NAME,
+                            true,
+                            true);
             mockMvc.perform(
                             post("/api/v1/auth/register")
                                     .contentType(MediaType.APPLICATION_JSON)
@@ -375,7 +391,9 @@ class ErrorHandlingIntegrationTest extends IntegrationTestBase {
                                                             VALID_EMAIL,
                                                             VALID_PASSWORD,
                                                             VALID_FIRST_NAME,
-                                                            VALID_LAST_NAME))))
+                                                            VALID_LAST_NAME,
+                                                            true,
+                                                            true))))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.code").value(11));
         }

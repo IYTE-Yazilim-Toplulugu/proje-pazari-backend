@@ -1,6 +1,7 @@
 package com.iyte_yazilim.proje_pazari.presentation.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -87,7 +88,7 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
             mockMvc.perform(get(BASE_URL + "/" + userId))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.userId").value(userId))
-                    .andExpect(jsonPath("$.data.email").value(VALID_EMAIL))
+                    .andExpect(jsonPath("$.data.email").value(nullValue()))
                     .andExpect(jsonPath("$.data.firstName").value(VALID_FIRST_NAME))
                     .andExpect(jsonPath("$.data.lastName").value(VALID_LAST_NAME))
                     .andExpect(
@@ -113,6 +114,24 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
             mockMvc.perform(get(BASE_URL + "/" + userId))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.password").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("4. Other authenticated user gets no email, owner gets email via /me")
+        void getUserProfile_otherUserHidesEmail_ownerSeesEmailViaMe() throws Exception {
+            registerAndVerifyUser(VALID_EMAIL, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME);
+            String userId = getUserId(VALID_EMAIL);
+
+            // jwtToken belongs to the setUp user, not to VALID_EMAIL's user.
+            mockMvc.perform(
+                            get(BASE_URL + "/" + userId)
+                                    .header("Authorization", "Bearer " + jwtToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.email").value(nullValue()));
+
+            mockMvc.perform(get(BASE_URL + "/me").header("Authorization", "Bearer " + jwtToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.email").value(testEmail));
         }
     }
 

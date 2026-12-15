@@ -55,10 +55,17 @@ public class GetUserProfileHandler
 
         String role = user.getRoles().contains(RoleType.ADMIN) ? "ADMIN" : "USER";
 
+        // KVKK: the email is returned only to the profile owner (/users/me). For other
+        // authenticated users and anonymous callers it stays null. Nulling the field was
+        // preferred over a separate public DTO because this handler builds UserProfileDTO by
+        // hand (no MapStruct mapper for profiles) and a new DTO type would change every
+        // return type in the controller, queries and tests.
+        String email = query.userId().equals(query.requesterUserId()) ? user.getEmail() : null;
+
         UserProfileDTO profile =
                 new UserProfileDTO(
                         user.getId(),
-                        user.getEmail(),
+                        email,
                         user.getFirstName(),
                         user.getLastName(),
                         (user.getFirstName() != null && user.getLastName() != null)

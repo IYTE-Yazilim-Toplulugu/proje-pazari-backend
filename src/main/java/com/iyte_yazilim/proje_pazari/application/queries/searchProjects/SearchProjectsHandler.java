@@ -54,7 +54,6 @@ public class SearchProjectsHandler
                 document.getId(),
                 document.getOwnerId(),
                 document.getOwnerName(),
-                document.getOwnerEmail(),
                 document.getTitle(),
                 document.getDescription(),
                 document.getSummary(),

@@ -1,9 +1,11 @@
 package com.iyte_yazilim.proje_pazari.application.commands.registerUser;
 
+import com.iyte_yazilim.proje_pazari.application.services.MessageService;
 import com.iyte_yazilim.proje_pazari.domain.models.IyteEmail;
 import com.iyte_yazilim.proje_pazari.domain.validators.IValidator;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,7 +21,10 @@ import org.springframework.stereotype.Component;
  * @see RegisterUserHandler
  */
 @Component
+@RequiredArgsConstructor
 public class RegisterUserValidator implements IValidator<RegisterUserCommand> {
+
+    private final MessageService messageService;
 
     /**
      * Validates the registration command for business rule compliance.
@@ -38,7 +43,14 @@ public class RegisterUserValidator implements IValidator<RegisterUserCommand> {
             errors.add(e.getMessage());
         }
 
-        // Additional business logic validation can be added here if needed
+        // KVKK consents: both legal documents must be accepted at registration.
+        if (!command.acceptPrivacyNotice()) {
+            errors.add(messageService.getMessage("validation.consent.privacy.required"));
+        }
+        if (!command.acceptTermsOfUse()) {
+            errors.add(messageService.getMessage("validation.consent.terms.required"));
+        }
+
         // Bean Validation annotations (@Email, @ValidPassword) are checked automatically by Spring
 
         return errors.toArray(String[]::new);

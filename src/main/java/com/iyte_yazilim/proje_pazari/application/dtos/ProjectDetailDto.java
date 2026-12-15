@@ -11,7 +11,6 @@ public record ProjectDetailDto(
                 String projectId,
         @Schema(description = "Owner ID", example = "01ARZ3NDEKTSV4RRFFQ69G5FAV") String ownerId,
         @Schema(description = "Owner name", example = "Jane Smith") String ownerName,
-        @Schema(description = "Owner email", example = "janesmith@iyte.edu.tr") String ownerEmail,
         @Schema(description = "Project name", example = "AI-Powered Chatbot") String projectName,
         @Schema(description = "Project description", example = "A chatbot that uses AI...")
                 String description,

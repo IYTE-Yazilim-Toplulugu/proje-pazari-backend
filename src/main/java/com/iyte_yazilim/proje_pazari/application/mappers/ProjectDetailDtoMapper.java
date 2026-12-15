@@ -17,9 +17,6 @@ public interface ProjectDetailDtoMapper {
             expression =
                     "java(project.getOwner() != null ? project.getOwner().getId().toString() : null)")
     @Mapping(
-            target = "ownerEmail",
-            expression = "java(project.getOwner() != null ? project.getOwner().getEmail() : null)")
-    @Mapping(
             target = "projectId",
             expression = "java(project.getId() != null ? project.getId().toString() : null)")
     @Mapping(target = "projectName", source = "title")

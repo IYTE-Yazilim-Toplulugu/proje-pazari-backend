@@ -129,7 +129,6 @@ public class ElasticsearchSyncService {
         document.setFirstName(entity.getFirstName());
         document.setLastName(entity.getLastName());
         document.setFullName(NameUtils.buildFullName(entity.getFirstName(), entity.getLastName()));
-        document.setEmail(entity.getEmail());
         document.setDescription(entity.getDescription());
         document.setJoinedAt(entity.getCreatedAt());
         return document;
