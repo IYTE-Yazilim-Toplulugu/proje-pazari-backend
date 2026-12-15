@@ -91,12 +91,11 @@ class FileControllerIntegrationTest extends IntegrationTestBase {
         }
 
         @Test
-        @DisplayName("4. Download without authentication returns 404 for non-existent file")
-        void downloadFile_noAuth_returns404() throws Exception {
-            // File endpoints are now public (for profile pictures)
-            // Non-existent file returns 404
+        @DisplayName("4. Download of a non-avatar file without authentication is forbidden")
+        void downloadFile_noAuth_nonAvatar_returns403() throws Exception {
+            // Only avatar paths are public; other files require authentication.
             mockMvc.perform(get(FILES_URL + "/profiles/photo.png"))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isForbidden());
         }
 
         @Test

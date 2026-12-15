@@ -18,7 +18,7 @@ scrape_configs:
   - job_name: "backend-actuator"
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["app:8080"]
+      - targets: ["app:8081"]
 
   - job_name: "minio"
     metrics_path: /minio/v2/metrics/cluster

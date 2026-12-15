@@ -28,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -100,6 +101,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should redirect to presigned URL when file exists")
+        @WithMockUser
         void shouldRedirectToPresignedUrl_whenFileExists() throws Exception {
             String presignedUrl =
                     "https://minio.example.com/bucket/profiles/ulid123.jpg?signed=true";
@@ -116,6 +118,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should return 404 when file does not exist")
+        @WithMockUser
         void shouldReturn404_whenFileNotFound() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(ApiResponse.notFound("File not found"));
@@ -127,6 +130,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should return 400 when path contains directory traversal")
+        @WithMockUser
         void shouldReturn400_whenPathContainsDirectoryTraversal() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(ApiResponse.badRequest("Invalid file path"));
@@ -145,14 +149,17 @@ class FileControllerTest {
                                     new StorageDownloadResult.RedirectResult(presignedUrl),
                                     "File URL generated successfully"));
 
-            // No Authorization header — endpoint is permitAll
-            mockMvc.perform(get("/api/v1/files/profiles/photo.png"))
+            // No Authorization header — avatar paths are permitAll, other files are not
+            mockMvc.perform(
+                            get(
+                                    "/api/v1/files/proje-pazari-avatars/users/user-123/avatar-01TEST.png"))
                     .andExpect(status().isFound())
                     .andExpect(header().string(HttpHeaders.LOCATION, presignedUrl));
         }
 
         @Test
         @DisplayName("Should pass correct path to mediator")
+        @WithMockUser
         void shouldPassCorrectPathToMediator() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(
@@ -172,6 +179,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should handle URL-encoded file paths")
+        @WithMockUser
         void shouldHandleUrlEncodedFilePaths() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(
@@ -188,6 +196,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should redirect for PDF file download")
+        @WithMockUser
         void shouldRedirectForPdfDownload() throws Exception {
             String presignedUrl = "https://minio.example.com/bucket/docs/report.pdf?signed=true";
             when(mediator.send(any(DownloadFileQuery.class)))
@@ -203,6 +212,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should redirect for image file download")
+        @WithMockUser
         void shouldRedirectForImageDownload() throws Exception {
             String presignedUrl =
                     "https://minio.example.com/bucket/profiles/avatar.png?signed=true";
@@ -219,6 +229,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should return inline content with 200 when adapter resolves an InlineResult")
+        @WithMockUser
         void shouldReturnInlineContent_whenAdapterResolvesInlineResult() throws Exception {
             byte[] content = "fake-jpeg-bytes".getBytes();
             when(mediator.send(any(DownloadFileQuery.class)))
@@ -244,6 +255,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should support user-scoped file paths")
+        @WithMockUser
         void shouldSupportUserScopedPaths() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(
@@ -263,6 +275,7 @@ class FileControllerTest {
 
         @Test
         @DisplayName("Should support project-scoped file paths")
+        @WithMockUser
         void shouldSupportProjectScopedPaths() throws Exception {
             when(mediator.send(any(DownloadFileQuery.class)))
                     .thenReturn(

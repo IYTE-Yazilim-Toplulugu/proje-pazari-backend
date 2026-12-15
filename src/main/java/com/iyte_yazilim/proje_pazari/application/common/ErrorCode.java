@@ -72,6 +72,9 @@ public enum ErrorCode {
     /** No flagged content matches the supplied identifier. */
     FLAGGED_CONTENT_NOT_FOUND(ResponseCode.NOT_FOUND, "flag.not.found"),
 
+    /** No endpoint or static resource matches the request path. */
+    RESOURCE_NOT_FOUND(ResponseCode.NOT_FOUND, "resource.not.found"),
+
     /** A user has already submitted an application to the same project. */
     APPLICATION_ALREADY_EXISTS(ResponseCode.CONFLICT, "application.already.exists"),
 
