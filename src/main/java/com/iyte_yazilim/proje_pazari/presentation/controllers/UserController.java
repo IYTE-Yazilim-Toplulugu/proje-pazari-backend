@@ -5,8 +5,10 @@ import com.iyte_yazilim.proje_pazari.application.commands.deactivateAccount.Deac
 import com.iyte_yazilim.proje_pazari.application.commands.updateUserProfile.UpdateUserProfileCommand;
 import com.iyte_yazilim.proje_pazari.application.commands.uploadProfilePicture.UploadProfilePictureCommand;
 import com.iyte_yazilim.proje_pazari.application.common.ApiResponse;
+import com.iyte_yazilim.proje_pazari.application.dtos.UserDataExportDTO;
 import com.iyte_yazilim.proje_pazari.application.dtos.UserDto;
 import com.iyte_yazilim.proje_pazari.application.dtos.UserProfileDTO;
+import com.iyte_yazilim.proje_pazari.application.queries.exportMyData.ExportMyDataQuery;
 import com.iyte_yazilim.proje_pazari.application.queries.getAllUsers.GetAllUsersQuery;
 import com.iyte_yazilim.proje_pazari.application.queries.getUserProfile.GetUserProfileQuery;
 import com.iyte_yazilim.proje_pazari.presentation.security.UserPrincipal;
@@ -19,6 +21,8 @@ import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -111,6 +115,36 @@ public class UserController extends BaseController {
     public ResponseEntity<ApiResponse<UserProfileDTO>> getCurrentUserProfile(
             @AuthenticationPrincipal UserPrincipal principal) {
         return send(new GetUserProfileQuery(principal.getUserId(), principal.getUserId()));
+    }
+
+    @GetMapping("/me/export")
+    @PreAuthorize("isAuthenticated()")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            summary = "Export current user's data",
+            description =
+                    "Exports the authenticated user's own personal data as JSON (KVKK data"
+                            + " portability): profile fields, consents, owned projects and"
+                            + " submitted applications")
+    @ApiResponses(
+            value = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "200",
+                        description = "User data exported successfully"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "401",
+                        description = "Unauthorized")
+            })
+    public ResponseEntity<ApiResponse<UserDataExportDTO>> exportCurrentUserData(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        ResponseEntity<ApiResponse<UserDataExportDTO>> response =
+                send(new ExportMyDataQuery(principal.getUserId()));
+        return ResponseEntity.status(response.getStatusCode())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"proje-pazari-export.json\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response.getBody());
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -212,8 +246,10 @@ public class UserController extends BaseController {
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(
-            summary = "Deactivate account",
-            description = "Deactivates the authenticated user's account")
+            summary = "Delete account (anonymise)",
+            description =
+                    "Deletes the authenticated user's account by anonymising personal data"
+                            + " (KVKK erasure) and deactivating the account")
     @ApiResponses(
             value = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(

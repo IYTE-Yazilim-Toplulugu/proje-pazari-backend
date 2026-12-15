@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.github.f4b6a3.ulid.UlidCreator;
 import com.iyte_yazilim.proje_pazari.IntegrationTestBase;
 import com.iyte_yazilim.proje_pazari.application.commands.loginUser.LoginUserCommand;
+import com.iyte_yazilim.proje_pazari.infrastructure.persistence.UserConsentRepository;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.EmailVerificationEntity;
 import com.iyte_yazilim.proje_pazari.infrastructure.persistence.models.UserEntity;
 import com.iyte_yazilim.proje_pazari.presentation.security.JwtUtil;
@@ -34,6 +35,8 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Autowired private JwtUtil jwtUtil;
+
+    @Autowired private UserConsentRepository userConsentRepository;
 
     private String testUserId;
     private String jwtToken;
@@ -602,6 +605,76 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         @DisplayName("4. Deactivate without authentication returns 403")
         void deactivateAccount_noAuth_returns403() throws Exception {
             mockMvc.perform(delete(BASE_URL + "/me")).andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("5. Deleting own account anonymises personal data but retains consents")
+        void deactivateAccount_anonymisesAndRetainsConsents() throws Exception {
+            String token = createVerifiedUserAndGetToken();
+            String userId = getUserId(VALID_EMAIL);
+
+            UserEntity before = userRepository.findById(userId).orElseThrow();
+            before.setDescription("personal bio");
+            before.setLinkedinUrl("https://linkedin.com/in/johndoe");
+            before.setGithubUrl("https://github.com/johndoe");
+            before.setProfilePictureUrl(
+                    "proje-pazari-avatars/users/" + userId + "/avatar-test.jpg");
+            before.setTwoFactorEnabled(true);
+            before.setTwoFactorSecret("totp-secret-value");
+            String originalPasswordHash = before.getPassword();
+            userRepository.save(before);
+
+            mockMvc.perform(delete(BASE_URL + "/me").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+
+            UserEntity after = userRepository.findById(userId).orElseThrow();
+            assertThat(after.getIsActive()).isFalse();
+            assertThat(after.getEmail()).isEqualTo("deleted-" + userId + "@deleted.invalid");
+            assertThat(after.getFirstName()).isEqualTo("Silinmiş");
+            assertThat(after.getLastName()).isEqualTo("Kullanıcı");
+            assertThat(after.getDescription()).isNull();
+            assertThat(after.getLinkedinUrl()).isNull();
+            assertThat(after.getGithubUrl()).isNull();
+            assertThat(after.getProfilePictureUrl()).isNull();
+            assertThat(after.getTwoFactorSecret()).isNull();
+            assertThat(after.isTwoFactorEnabled()).isFalse();
+            assertThat(after.getPassword()).isNotEqualTo(originalPasswordHash);
+
+            // Consent records are legal proof and must survive anonymisation.
+            assertThat(userConsentRepository.findByUser_IdOrderByAcceptedAtAsc(userId))
+                    .isNotEmpty();
+        }
+    }
+
+    // ── 5b. Export Own Data Tests ───────────────────────────────────────
+
+    @Nested
+    @DisplayName("GET /api/v1/users/me/export")
+    class ExportMyDataTests {
+
+        @Test
+        @DisplayName("1. Export own data authenticated returns 200 with download header")
+        void exportMyData_authenticated_returns200() throws Exception {
+            String token = createVerifiedUserAndGetToken();
+
+            mockMvc.perform(get(BASE_URL + "/me/export").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            header().string(
+                                            "Content-Disposition",
+                                            "attachment; filename=\"proje-pazari-export.json\""))
+                    .andExpect(jsonPath("$.data.email").value(VALID_EMAIL))
+                    .andExpect(jsonPath("$.data.firstName").value(VALID_FIRST_NAME))
+                    .andExpect(jsonPath("$.data.lastName").value(VALID_LAST_NAME))
+                    .andExpect(jsonPath("$.data.consents").isArray())
+                    .andExpect(jsonPath("$.data.projects").isArray())
+                    .andExpect(jsonPath("$.data.applications").isArray());
+        }
+
+        @Test
+        @DisplayName("2. Export own data without authentication returns 403")
+        void exportMyData_noAuth_returns403() throws Exception {
+            mockMvc.perform(get(BASE_URL + "/me/export")).andExpect(status().isForbidden());
         }
     }
 
