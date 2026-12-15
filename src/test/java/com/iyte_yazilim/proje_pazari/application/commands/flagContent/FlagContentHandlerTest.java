@@ -87,4 +87,33 @@ class FlagContentHandlerTest {
         verify(flaggedContentRepository).save(captor.capture());
         assertEquals("INAPPROPRIATE", captor.getValue().getReason());
     }
+
+    @Test
+    @DisplayName("Should not store a second pending report of the same item by the same user")
+    void shouldIgnoreDuplicatePendingReportBySameUser() {
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .setAuthentication(
+                        new org.springframework.security.authentication
+                                .UsernamePasswordAuthenticationToken(
+                                "reporter@std.iyte.edu.tr", null));
+        try {
+            org.mockito.Mockito.when(
+                            flaggedContentRepository
+                                    .existsByContentTypeAndContentIdAndReportedByAndStatus(
+                                            "PROJECT",
+                                            "project-123",
+                                            "reporter@std.iyte.edu.tr",
+                                            "PENDING"))
+                    .thenReturn(true);
+
+            ApiResponse<Void> response =
+                    handler.handle(new FlagContentCommand("project", "project-123", "spam"));
+
+            assertEquals("Content flagged successfully", response.getMessage());
+            org.mockito.Mockito.verify(flaggedContentRepository, org.mockito.Mockito.never())
+                    .save(org.mockito.ArgumentMatchers.any());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
 }
