@@ -98,9 +98,9 @@ public record RegisterUserCommand(
         @Schema(
                         description = "Whether the user accepted the privacy notice (required)",
                         example = "true")
-                boolean acceptPrivacyNotice,
+                Boolean acceptPrivacyNotice,
         @Schema(
                         description = "Whether the user accepted the terms of use (required)",
                         example = "true")
-                boolean acceptTermsOfUse)
+                Boolean acceptTermsOfUse)
         implements ICommand<ApiResponse<RegisterUserResult>> {}

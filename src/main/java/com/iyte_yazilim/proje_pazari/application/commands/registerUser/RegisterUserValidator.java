@@ -44,10 +44,10 @@ public class RegisterUserValidator implements IValidator<RegisterUserCommand> {
         }
 
         // KVKK consents: both legal documents must be accepted at registration.
-        if (!command.acceptPrivacyNotice()) {
+        if (!Boolean.TRUE.equals(command.acceptPrivacyNotice())) {
             errors.add(messageService.getMessage("validation.consent.privacy.required"));
         }
-        if (!command.acceptTermsOfUse()) {
+        if (!Boolean.TRUE.equals(command.acceptTermsOfUse())) {
             errors.add(messageService.getMessage("validation.consent.terms.required"));
         }
 
